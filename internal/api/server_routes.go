@@ -52,6 +52,25 @@ func (s *Server) setupRoutes() {
 	s.engine.HEAD("/healthz", healthzHandler)
 
 	s.engine.GET("/management.html", s.serveManagementControlPanel)
+	s.engine.GET("/assets/provider-logo/:name", s.serveProviderLogo)
+
+	// Management OIDC SSO (Authentik) — public endpoints, no management key required.
+	if s.mgmt != nil {
+		s.mgmt.RegisterLocalAccountRoutes(s.engine)
+		s.engine.Use(func(c *gin.Context) {
+			if s.mgmt.LocalAuthEnabled() && strings.HasPrefix(c.Request.URL.Path, "/auth/oidc/") {
+				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "local authentication required"})
+				return
+			}
+			c.Next()
+		})
+		s.engine.GET("/auth/oidc/status", s.mgmt.GetOIDCStatus)
+		s.engine.GET("/auth/oidc/session", s.mgmt.GetOIDCSession)
+		s.engine.GET("/auth/oidc/login", s.mgmt.StartOIDCLogin)
+		s.engine.GET("/auth/oidc/callback", s.mgmt.OIDCCallback)
+		s.engine.GET("/auth/oidc/logout", s.mgmt.OIDCLogout)
+		s.engine.POST("/auth/oidc/logout", s.mgmt.OIDCLogout)
+	}
 	openaiHandlers := openai.NewOpenAIAPIHandler(s.handlers)
 	geminiHandlers := gemini.NewGeminiAPIHandler(s.handlers)
 	claudeCodeHandlers := claude.NewClaudeCodeAPIHandler(s.handlers)

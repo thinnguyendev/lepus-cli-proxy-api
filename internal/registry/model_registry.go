@@ -138,6 +138,7 @@ type ModelRegistryHook interface {
 
 // ModelRegistry manages the global registry of available models
 type ModelRegistry struct {
+	modelAccess ModelAccessConfig
 	// models maps model ID to registration information
 	models map[string]*ModelRegistration
 	// clientModels maps client ID to the models it provides
@@ -963,6 +964,9 @@ func (r *ModelRegistry) ClientSupportsModel(clientID, modelID string) bool {
 
 	r.mutex.RLock()
 	defer r.mutex.RUnlock()
+	if r.modelAccess.ModelDisabled(modelID) || r.modelAccess.ProviderDisabled(r.clientProviders[clientID]) {
+		return false
+	}
 
 	models, exists := r.clientModels[clientID]
 	if !exists || len(models) == 0 {
@@ -1101,7 +1105,7 @@ func (r *ModelRegistry) GetAvailableModelInfos() []*ModelInfo {
 	result := make([]*ModelInfo, 0, len(r.models))
 	for _, registration := range r.models {
 		available, _ := modelRegistrationAvailability(registration, now)
-		if !available || registration == nil || registration.Info == nil {
+		if !available || !r.modelAllowedLocked(registration) {
 			continue
 		}
 		result = append(result, cloneModelInfo(registration.Info))
@@ -1121,7 +1125,7 @@ func (r *ModelRegistry) buildAvailableModelsLocked(handlerType string, now time.
 		if !registrationExpiresAt.IsZero() && (expiresAt.IsZero() || registrationExpiresAt.Before(expiresAt)) {
 			expiresAt = registrationExpiresAt
 		}
-		if !available || registration == nil {
+		if !available || !r.modelAllowedLocked(registration) {
 			continue
 		}
 
@@ -1337,6 +1341,9 @@ func (r *ModelRegistry) GetModelCount(modelID string) int {
 func (r *ModelRegistry) GetModelProviders(modelID string) []string {
 	r.mutex.RLock()
 	defer r.mutex.RUnlock()
+	if r.modelAccess.ModelDisabled(modelID) {
+		return nil
+	}
 
 	registration, exists := r.models[modelID]
 	if !exists || registration == nil || len(registration.Providers) == 0 {
@@ -1357,7 +1364,7 @@ func (r *ModelRegistry) GetModelProviders(modelID string) []string {
 	// 	}
 	// }
 	for name, count := range registration.Providers {
-		if count <= 0 {
+		if count <= 0 || r.modelAccess.ProviderDisabled(name) {
 			continue
 		}
 		// adjusted := count - suspendedByProvider[name]

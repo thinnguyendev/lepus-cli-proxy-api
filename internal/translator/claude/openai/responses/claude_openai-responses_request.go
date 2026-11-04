@@ -280,7 +280,11 @@ func convertOpenAIResponsesRequestToClaude(modelName string, inputRawJSON []byte
 	}
 	emittedToolResults := map[string]struct{}{}
 
-	if input := root.Get("input"); input.Exists() && input.IsArray() {
+	if input := root.Get("input"); input.Type == gjson.String {
+		textPart := []byte(`{"type":"text","text":""}`)
+		textPart, _ = sjson.SetBytes(textPart, "text", input.String())
+		appendParts("user", textPart)
+	} else if input.Exists() && input.IsArray() {
 		input.ForEach(func(_, item gjson.Result) bool {
 			// System-level items already became top-level system blocks.
 			if isResponsesSystemLevelRole(item.Get("role").String()) {

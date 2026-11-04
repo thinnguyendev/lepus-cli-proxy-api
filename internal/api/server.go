@@ -231,8 +231,13 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
 	}
 
 	// Register management routes when configuration or environment secrets are available,
-	// or when a local management password is provided (e.g. TUI mode).
-	hasManagementSecret := cfg.RemoteManagement.SecretKey != "" || envManagementSecret || s.localPassword != ""
+	// when OIDC SSO is enabled, or when a local management password is provided (e.g. TUI mode).
+	hasOIDC := cfg.RemoteManagement.OIDC.Enabled &&
+		strings.TrimSpace(cfg.RemoteManagement.OIDC.IssuerURL) != "" &&
+		strings.TrimSpace(cfg.RemoteManagement.OIDC.ClientID) != "" &&
+		strings.TrimSpace(cfg.RemoteManagement.OIDC.ClientSecret) != "" &&
+		strings.TrimSpace(cfg.RemoteManagement.OIDC.RedirectURL) != ""
+	hasManagementSecret := cfg.RemoteManagement.LocalAuth.Enabled || cfg.RemoteManagement.SecretKey != "" || envManagementSecret || s.localPassword != "" || hasOIDC
 	s.managementRoutesEnabled.Store(hasManagementSecret)
 	redisqueue.SetEnabled(hasManagementSecret || (cfg != nil && cfg.Home.Enabled))
 	if hasManagementSecret {
@@ -264,6 +269,11 @@ func (s *Server) Start() error {
 		return fmt.Errorf("failed to start HTTP server: server not initialized")
 	}
 
+	if s.mgmt != nil {
+		if err := s.mgmt.LocalAuthInitializationError(); err != nil {
+			return err
+		}
+	}
 	addr := s.server.Addr
 	listener, errListen := net.Listen("tcp", addr)
 	if errListen != nil {
@@ -387,6 +397,9 @@ func (s *Server) Stop(ctx context.Context) error {
 
 	// Shutdown the HTTP server.
 	errShutdown := s.server.Shutdown(ctx)
+	if s.mgmt != nil {
+		s.mgmt.CloseLocalAccounts()
+	}
 	if s.codexLiveHandler != nil {
 		s.codexLiveHandler.Close()
 	}

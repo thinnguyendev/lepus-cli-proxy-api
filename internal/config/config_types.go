@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/registry"
 	sdkpluginstore "github.com/router-for-me/CLIProxyAPI/v7/sdk/pluginstore"
@@ -202,9 +203,13 @@ type PprofConfig struct {
 
 // RemoteManagement holds management API configuration under 'remote-management'.
 type RemoteManagement struct {
+	LocalAuth ManagementLocalAuth `yaml:"local-auth,omitempty" json:"local-auth,omitempty"`
+	// OwnedPanel prevents remote downloads from replacing the locally maintained panel.
+	OwnedPanel bool `yaml:"owned-panel,omitempty" json:"owned-panel,omitempty"`
 	// AllowRemote toggles remote (non-localhost) access to management API.
 	AllowRemote bool `yaml:"allow-remote"`
 	// SecretKey is the management key (plaintext or bcrypt hashed). YAML key intentionally 'secret-key'.
+	// Leave empty when using OIDC-only management login (recommended with Authentik).
 	SecretKey string `yaml:"secret-key"`
 	// DisableControlPanel skips serving and syncing the bundled management UI when true.
 	DisableControlPanel bool `yaml:"disable-control-panel"`
@@ -214,6 +219,49 @@ type RemoteManagement struct {
 	// PanelGitHubRepository overrides the GitHub repository used to fetch the management panel asset.
 	// Accepts either a repository URL (https://github.com/org/repo) or an API releases endpoint.
 	PanelGitHubRepository string `yaml:"panel-github-repository"`
+	// OIDC configures Authentik (or other OIDC IdP) login for the management panel.
+	// When enabled, management APIs accept OIDC session tokens. If secret-key is empty,
+	// classic management-key login is fully disabled (OIDC-only).
+	OIDC ManagementOIDC `yaml:"oidc,omitempty" json:"oidc,omitempty"`
+}
+
+// ManagementLocalAuth configures PostgreSQL-backed system account authentication.
+type ManagementLocalAuth struct {
+	Enabled bool `yaml:"enabled" json:"enabled"`
+	// DatabaseEnv names the environment variable containing the PostgreSQL DSN.
+	DatabaseEnv string `yaml:"database-env,omitempty" json:"database-env,omitempty"`
+	// TrustedProxies explicitly authorizes CIDRs to supply forwarded client IP and scheme.
+	TrustedProxies []string `yaml:"trusted-proxies,omitempty" json:"trusted-proxies,omitempty"`
+}
+
+func (c ManagementLocalAuth) Validate() error {
+	for _, cidr := range c.TrustedProxies {
+		if _, err := netip.ParsePrefix(cidr); err != nil {
+			return fmt.Errorf("remote-management.local-auth.trusted-proxies must contain valid CIDRs")
+		}
+	}
+	return nil
+}
+
+// ManagementOIDC configures OpenID Connect SSO for the management panel.
+type ManagementOIDC struct {
+	// Enabled toggles OIDC SSO for management access.
+	Enabled bool `yaml:"enabled" json:"enabled"`
+	// IssuerURL is the OIDC issuer, e.g. https://auth.example.com/application/o/cliproxy-mgmt/
+	IssuerURL string `yaml:"issuer-url" json:"issuer-url"`
+	// ClientID is the OAuth2 confidential client id.
+	ClientID string `yaml:"client-id" json:"client-id"`
+	// ClientSecret is the OAuth2 confidential client secret.
+	ClientSecret string `yaml:"client-secret" json:"-"`
+	// RedirectURL must match the IdP allowed redirect URI exactly.
+	// Example: https://cli.example.com/auth/oidc/callback
+	RedirectURL string `yaml:"redirect-url" json:"redirect-url"`
+	// Scopes defaults to "openid profile email".
+	Scopes string `yaml:"scopes,omitempty" json:"scopes,omitempty"`
+	// SessionSecret signs local management session tokens. Optional; derived from client-secret when empty.
+	SessionSecret string `yaml:"session-secret,omitempty" json:"-"`
+	// LoginLabel is the button label shown in the management UI.
+	LoginLabel string `yaml:"login-label,omitempty" json:"login-label,omitempty"`
 }
 
 // QuotaExceeded defines the behavior when API quota limits are exceeded.
@@ -233,6 +281,10 @@ type QuotaExceeded struct {
 
 // RoutingConfig configures how credentials are selected for requests.
 type RoutingConfig struct {
+	// RotationBatchSize controls consecutive requests per account in round-robin mode.
+	RotationBatchSize int `yaml:"rotation-batch-size,omitempty" json:"rotation-batch-size,omitempty"`
+	// ZAIStartConcurrency limits simultaneous native turns for each Z.ai account.
+	ZAIStartConcurrency int `yaml:"zai-start-concurrency,omitempty" json:"zai-start-concurrency,omitempty"`
 	// Strategy selects the credential selection strategy.
 	// Supported values: "round-robin" (default), "weighted-round-robin", "fill-first".
 	Strategy string `yaml:"strategy,omitempty" json:"strategy,omitempty"`
@@ -698,6 +750,8 @@ type OpenAICompatibility struct {
 
 // OpenAICompatibilityAPIKey represents an API key configuration with optional proxy setting.
 type OpenAICompatibilityAPIKey struct {
+	// Disabled retains the account in management while removing it from selection.
+	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
 	// APIKey is the authentication key for accessing the external API services.
 	APIKey string `yaml:"api-key" json:"api-key"`
 

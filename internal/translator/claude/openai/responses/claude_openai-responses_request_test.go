@@ -11,6 +11,32 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
+func TestConvertOpenAIResponsesRequestToClaude_StringInput(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{"plain", `{"input":"Write a Python function."}`, "Write a Python function."},
+		{"escaped", `{"input":"First line\n\"quoted\" and \\path"}`, "First line\n\"quoted\" and \\path"},
+		{"instructions", `{"instructions":"Return JSON.","input":"Describe the function."}`, "Describe the function."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out := ConvertOpenAIResponsesRequestToClaude("glm-5.3", []byte(tt.raw), true)
+			if gjson.GetBytes(out, "messages.#").Int() != 1 || gjson.GetBytes(out, "messages.0.role").String() != "user" {
+				t.Fatalf("string input did not produce a user message: %s", out)
+			}
+			if got := gjson.GetBytes(out, "messages.0.content").String(); got != tt.want {
+				t.Fatalf("content = %q, want %q", got, tt.want)
+			}
+			if tt.name == "instructions" && gjson.GetBytes(out, "system.0.text").String() != "Return JSON." {
+				t.Fatalf("instructions were not preserved separately: %s", out)
+			}
+		})
+	}
+}
+
 func TestConvertOpenAIResponsesRequestToClaude_SanitizesToolCallIDsForClaude(t *testing.T) {
 	inputJSON := `{
 		"model": "gpt-4.1",

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/router-for-me/CLIProxyAPI/v7/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/redisqueue"
 )
 
@@ -219,6 +220,122 @@ func readTestRESPPubSubMessage(r *bufio.Reader) (string, []byte, error) {
 		return "", nil, fmt.Errorf("pubsub message kind = %q", string(items[0]))
 	}
 	return string(items[1]), items[2], nil
+}
+
+func enableRedisLocalAuth(t *testing.T, server *Server) {
+	t.Helper()
+	cfg := &config.Config{RemoteManagement: config.RemoteManagement{
+		LocalAuth: config.ManagementLocalAuth{Enabled: true, DatabaseEnv: "TEST_REDIS_LOCAL_AUTH_DSN"},
+	}}
+	t.Setenv("TEST_REDIS_LOCAL_AUTH_DSN", "")
+	server.mgmt.SetConfig(cfg)
+	t.Cleanup(server.mgmt.CloseLocalAccounts)
+}
+
+func TestRedisProtocol_LocalAuthRejectsCommands(t *testing.T) {
+	commands := [][]string{
+		{"AUTH", "test-management-password"},
+		{"AUTH"},
+		{"LPOP", "usage"},
+		{"RPOP", "usage", "2"},
+		{"SUBSCRIBE", "usage"},
+		{"SUBSCRIBE", "errors"},
+		{"PING"},
+		{},
+	}
+	for _, authed := range []bool{false, true} {
+		for _, command := range commands {
+			t.Run(fmt.Sprintf("authed=%t/%v", authed, command), func(t *testing.T) {
+				t.Setenv("MANAGEMENT_PASSWORD", "test-management-password")
+				redisqueue.SetEnabled(false)
+				t.Cleanup(func() { redisqueue.SetEnabled(false) })
+				server := newTestServer(t)
+				serverConn, conn := net.Pipe()
+				t.Cleanup(func() { _ = conn.Close() })
+				_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
+				reader := bufio.NewReader(conn)
+				go server.handleRedisConnection(serverConn, nil)
+				if authed {
+					if err := writeTestRESPCommand(conn, "AUTH", "test-management-password"); err != nil {
+						t.Fatal(err)
+					}
+					if msg, err := readTestRESPSimpleString(reader); err != nil || msg != "OK" {
+						t.Fatalf("AUTH response = %q, %v", msg, err)
+					}
+				}
+				enableRedisLocalAuth(t, server)
+				redisqueue.Enqueue([]byte("retained"))
+				if len(command) == 0 {
+					if _, err := io.WriteString(conn, "*0\r\n"); err != nil {
+						t.Fatal(err)
+					}
+				} else if err := writeTestRESPCommand(conn, command...); err != nil {
+					t.Fatal(err)
+				}
+				if msg, err := readTestRESPError(reader); err != nil || msg != "ERR redis management disabled in local-auth mode" {
+					t.Fatalf("local-auth response = %q, %v", msg, err)
+				}
+				if _, err := reader.ReadByte(); !errors.Is(err, io.EOF) {
+					t.Fatalf("expected closed connection, got %v", err)
+				}
+				if items := redisqueue.PopOldest(1); len(items) != 1 || string(items[0]) != "retained" {
+					t.Fatalf("denied command consumed queue: %q", items)
+				}
+			})
+		}
+	}
+}
+
+func TestRedisProtocol_LocalAuthStopsExistingSubscriptions(t *testing.T) {
+	for _, channel := range []string{"usage", "errors"} {
+		for _, trigger := range []string{"idle", "message", "command"} {
+			t.Run(channel+"/"+trigger, func(t *testing.T) {
+				t.Setenv("MANAGEMENT_PASSWORD", "test-management-password")
+				redisqueue.SetEnabled(false)
+				t.Cleanup(func() { redisqueue.SetEnabled(false) })
+				server := newTestServer(t)
+				serverConn, conn := net.Pipe()
+				t.Cleanup(func() { _ = conn.Close() })
+				_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
+				reader := bufio.NewReader(conn)
+				go server.handleRedisConnection(serverConn, nil)
+				if err := writeTestRESPCommand(conn, "AUTH", "test-management-password"); err != nil {
+					t.Fatal(err)
+				}
+				if msg, err := readTestRESPSimpleString(reader); err != nil || msg != "OK" {
+					t.Fatalf("AUTH response = %q, %v", msg, err)
+				}
+				if err := writeTestRESPCommand(conn, "SUBSCRIBE", channel); err != nil {
+					t.Fatal(err)
+				}
+				if _, _, err := readTestRESPPubSubSubscribe(reader); err != nil {
+					t.Fatal(err)
+				}
+				if channel == "usage" {
+					if _, _, err := readTestRESPPubSubMessage(reader); err != nil {
+						t.Fatal(err)
+					}
+				}
+				enableRedisLocalAuth(t, server)
+				switch trigger {
+				case "message":
+					if channel == "usage" {
+						redisqueue.Enqueue([]byte("must-not-publish"))
+					} else {
+						redisqueue.EnqueueError([]byte("must-not-publish"))
+					}
+				case "command":
+					go func() { _ = writeTestRESPCommand(conn, "PING", "must-not-echo") }()
+				}
+				if msg, err := readTestRESPError(reader); err != nil || msg != "ERR redis management disabled in local-auth mode" {
+					t.Fatalf("local-auth response = %q, %v", msg, err)
+				}
+				if _, err := reader.ReadByte(); !errors.Is(err, io.EOF) {
+					t.Fatalf("expected closed subscription, got %v", err)
+				}
+			})
+		}
+	}
 }
 
 func TestRedisProtocol_ManagementDisabled_RejectsConnection(t *testing.T) {

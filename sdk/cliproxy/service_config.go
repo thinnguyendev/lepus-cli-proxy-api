@@ -25,6 +25,7 @@ type configCommit struct {
 }
 
 type routingRuntimeState struct {
+	rotationBatchSize        int
 	strategy                 string
 	sessionAffinity          bool
 	sessionAffinityTTL       time.Duration
@@ -40,6 +41,7 @@ func normalizedRoutingRuntimeState(cfg *config.Config) routingRuntimeState {
 	if cfg == nil {
 		return state
 	}
+	state.rotationBatchSize = cfg.Routing.RotationBatchSize
 
 	switch strings.ToLower(strings.TrimSpace(cfg.Routing.Strategy)) {
 	case "weighted-round-robin", "weightedroundrobin", "wrr":
@@ -70,7 +72,11 @@ func newRoutingSelector(state routingRuntimeState) coreauth.Selector {
 	case "fill-first":
 		selector = &coreauth.FillFirstSelector{}
 	default:
-		selector = &coreauth.RoundRobinSelector{}
+		if state.rotationBatchSize > 1 {
+			selector = &coreauth.BatchRoundRobinSelector{BatchSize: state.rotationBatchSize}
+		} else {
+			selector = &coreauth.RoundRobinSelector{}
+		}
 	}
 	if state.sessionAffinity {
 		subagents := state.sessionAffinitySubagents

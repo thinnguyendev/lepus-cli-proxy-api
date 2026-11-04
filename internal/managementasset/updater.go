@@ -111,6 +111,9 @@ func autoUpdateSkipReason(cfg *config.Config) (string, bool) {
 	if cfg.Home.Enabled {
 		return "cluster mode enabled", true
 	}
+	if cfg.RemoteManagement.OwnedPanel || cfg.RemoteManagement.LocalAuth.Enabled {
+		return "locally owned control panel", true
+	}
 	if cfg.RemoteManagement.DisableControlPanel {
 		return "control panel disabled", true
 	}
@@ -199,6 +202,10 @@ func EnsureLatestManagementHTML(ctx context.Context, staticDir string, proxyURL 
 		return false
 	}
 	localPath := filepath.Join(staticDir, managementAssetName)
+	if cfg := currentConfigPtr.Load(); cfg != nil && (cfg.RemoteManagement.OwnedPanel || cfg.RemoteManagement.LocalAuth.Enabled) {
+		info, err := os.Stat(localPath)
+		return err == nil && !info.IsDir()
+	}
 
 	_, _, _ = sfGroup.Do(localPath, func() (interface{}, error) {
 		lastUpdateCheckMu.Lock()
@@ -277,6 +284,9 @@ func EnsureLatestManagementHTML(ctx context.Context, staticDir string, proxyURL 
 			return nil, nil
 		}
 
+		if cfg := currentConfigPtr.Load(); cfg != nil && (cfg.RemoteManagement.OwnedPanel || cfg.RemoteManagement.LocalAuth.Enabled) {
+			return nil, nil
+		}
 		if err = atomicWriteFile(localPath, data); err != nil {
 			log.WithError(err).Warn("failed to update management asset on disk")
 			return nil, nil
@@ -300,6 +310,9 @@ func ensureFallbackManagementHTML(ctx context.Context, client *http.Client, loca
 	log.Warnf("management asset downloaded from fallback URL without digest verification (hash=%s) — "+
 		"enable verified GitHub updates by keeping disable-auto-update-panel set to false", downloadedHash)
 
+	if cfg := currentConfigPtr.Load(); cfg != nil && (cfg.RemoteManagement.OwnedPanel || cfg.RemoteManagement.LocalAuth.Enabled) {
+		return false
+	}
 	if err = atomicWriteFile(localPath, data); err != nil {
 		log.WithError(err).Warn("failed to persist fallback management control panel page")
 		return false

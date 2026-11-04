@@ -50,6 +50,9 @@ func (h *Handler) PatchAuthFileStatus(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
+	if h.patchZAIAccountStatus(c, name, authIndex, *req.Disabled) {
+		return
+	}
 
 	targetAuth, _ := h.lookupAuthFile(name, authIndex)
 	if targetAuth == nil {
@@ -568,6 +571,60 @@ func syncAuthFileMetadataFields(auth *coreauth.Auth, touchedRoots map[string]str
 	if _, ok := touchedRoots["disabled"]; ok {
 		syncAuthFileDisabledState(auth)
 	}
+	if _, ok := touchedRoots["api_key"]; ok {
+		syncAuthFileAPIKeyAttribute(auth)
+	}
+	if _, ok := touchedRoots["api-key"]; ok {
+		syncAuthFileAPIKeyAttribute(auth)
+	}
+	if _, ok := touchedRoots["base_url"]; ok {
+		syncAuthFileBaseURLAttribute(auth)
+	}
+}
+
+func syncAuthFileAPIKeyAttribute(auth *coreauth.Auth) {
+	if auth == nil {
+		return
+	}
+	if auth.Attributes == nil {
+		auth.Attributes = make(map[string]string)
+	}
+	key := ""
+	if auth.Metadata != nil {
+		if v, ok := auth.Metadata["api_key"].(string); ok {
+			key = strings.TrimSpace(v)
+		}
+		if key == "" {
+			if v, ok := auth.Metadata["api-key"].(string); ok {
+				key = strings.TrimSpace(v)
+			}
+		}
+	}
+	if key == "" {
+		delete(auth.Attributes, "api_key")
+		return
+	}
+	auth.Attributes["api_key"] = key
+}
+
+func syncAuthFileBaseURLAttribute(auth *coreauth.Auth) {
+	if auth == nil {
+		return
+	}
+	if auth.Attributes == nil {
+		auth.Attributes = make(map[string]string)
+	}
+	baseURL := ""
+	if auth.Metadata != nil {
+		if v, ok := auth.Metadata["base_url"].(string); ok {
+			baseURL = strings.TrimSpace(v)
+		}
+	}
+	if baseURL == "" {
+		delete(auth.Attributes, "base_url")
+		return
+	}
+	auth.Attributes["base_url"] = baseURL
 }
 
 func syncAuthFileHeaderAttributes(auth *coreauth.Auth) {

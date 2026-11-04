@@ -10,6 +10,7 @@ import (
 
 	. "github.com/router-for-me/CLIProxyAPI/v7/internal/constant"
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/interfaces"
+	"github.com/router-for-me/CLIProxyAPI/v7/internal/registry"
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/thinking"
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/util"
 	coreexecutor "github.com/router-for-me/CLIProxyAPI/v7/sdk/cliproxy/executor"
@@ -157,6 +158,9 @@ func (h *BaseAPIHandler) providersForExecution(modelName, originalRequestedModel
 }
 
 func (h *BaseAPIHandler) getRequestDetailsWithOptions(modelName string, allowImageModel bool) (providers []string, normalizedModel string, err *interfaces.ErrorMessage) {
+	if errMsg := validateModelAccess(modelName, ""); errMsg != nil {
+		return nil, "", errMsg
+	}
 	resolvedModelName := modelName
 	initialSuffix := thinking.ParseSuffix(modelName)
 	if initialSuffix.ModelName == "auto" {
@@ -221,6 +225,14 @@ func (h *BaseAPIHandler) getRequestDetailsWithOptions(modelName string, allowIma
 	// The thinking suffix is preserved in the model name itself, so no
 	// metadata-based configuration passing is needed.
 	return providers, resolvedModelName, nil
+}
+
+func validateModelAccess(model, provider string) *interfaces.ErrorMessage {
+	r := registry.GetGlobalRegistry()
+	if !r.AccessAllowed(provider, model) || r.ModelAccessDisabled(thinking.ParseSuffix(model).ModelName) {
+		return &interfaces.ErrorMessage{StatusCode: http.StatusForbidden, Error: errors.New(`{"error":{"message":"model or provider is disabled by administrator","type":"permission_error","code":"model_disabled","param":"model"}}`)}
+	}
+	return nil
 }
 
 func (h *BaseAPIHandler) validateImageOnlyModel(modelName string, allowImageModel bool) *interfaces.ErrorMessage {

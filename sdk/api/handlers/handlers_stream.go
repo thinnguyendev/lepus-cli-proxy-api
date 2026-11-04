@@ -294,12 +294,24 @@ func (h *BaseAPIHandler) executeStreamWithAuthManager(ctx context.Context, handl
 }
 
 func (h *BaseAPIHandler) executeStreamWithAuthManagerFormats(ctx context.Context, entryProtocol, exitProtocol, modelName string, rawJSON []byte, alt string, allowImageModel bool, execOptions modelExecutionOptions) (<-chan []byte, http.Header, <-chan *interfaces.ErrorMessage) {
+	if errMsg := validateModelAccess(modelName, execOptions.ForcedProvider); errMsg != nil {
+		errs := make(chan *interfaces.ErrorMessage, 1)
+		errs <- errMsg
+		close(errs)
+		return nil, nil, errs
+	}
 	originalRequestedModel := modelName
 	routeDecision, preparedRoute := preparedModelRouteFromContext(ctx, execOptions.SkipRouterPluginID)
 	if !preparedRoute {
 		routeDecision = h.applyModelRouter(ctx, entryProtocol, modelName, rawJSON, true, execOptions)
 	}
 	responseProtocol := modelExecutionResponseProtocol(entryProtocol, exitProtocol)
+	if errMsg := validateModelAccess(routeDecision.Model, routeDecision.Provider); errMsg != nil {
+		errs := make(chan *interfaces.ErrorMessage, 1)
+		errs <- errMsg
+		close(errs)
+		return nil, nil, errs
+	}
 	if errMsg := validateNativeInteractionsExecution(entryProtocol, execOptions, routeDecision); errMsg != nil {
 		errChan := make(chan *interfaces.ErrorMessage, 1)
 		errChan <- errMsg

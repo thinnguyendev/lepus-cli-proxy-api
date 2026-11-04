@@ -8,6 +8,29 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/config"
 )
 
+func TestOwnedPanelPreventsRequestAndPeriodicDownload(t *testing.T) {
+	for _, local := range []bool{false, true} {
+		cfg := &config.Config{RemoteManagement: config.RemoteManagement{OwnedPanel: !local, LocalAuth: config.ManagementLocalAuth{Enabled: local}}}
+		if _, skip := autoUpdateSkipReason(cfg); !skip {
+			t.Fatal("owned panel updater not skipped")
+		}
+		SetCurrentConfig(cfg)
+		called := false
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			called = true
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		if EnsureLatestManagementHTML(t.Context(), t.TempDir(), "", server.URL) {
+			t.Fatal("missing owned panel reported present")
+		}
+		server.Close()
+		if called {
+			t.Fatal("owned panel requested a download")
+		}
+	}
+	SetCurrentConfig(nil)
+}
+
 func TestFetchLatestAssetSetsGitHubAuthorization(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "asset-token")
 	t.Setenv("GITSTORE_GIT_TOKEN", "")

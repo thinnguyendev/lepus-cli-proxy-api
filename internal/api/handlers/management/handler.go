@@ -18,6 +18,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/pluginhost"
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/pluginstore"
+	"github.com/router-for-me/CLIProxyAPI/v7/internal/systemaccounts"
 	sdkAuth "github.com/router-for-me/CLIProxyAPI/v7/sdk/auth"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v7/sdk/cliproxy/auth"
 	log "github.com/sirupsen/logrus"
@@ -38,6 +39,15 @@ const attemptMaxIdleTime = 2 * time.Hour
 
 // Handler aggregates config reference, persistence path and helpers.
 type Handler struct {
+	localSecurityOnce       sync.Once
+	localCSRF               *localCSRFProtection
+	localLoginLimiter       *localLoginLimiter
+	localSecurityErr        error
+	localAccountsMu         sync.RWMutex
+	localAccounts           *systemaccounts.Service
+	localRepository         *systemaccounts.PostgresRepository
+	localDatabaseEnv        string
+	localInitFailed         bool
 	cfg                     *config.Config
 	configFilePath          string
 	mu                      sync.Mutex
@@ -81,6 +91,7 @@ func NewHandler(cfg *config.Config, configFilePath string, manager *coreauth.Man
 		allowRemoteOverride: envSecret != "",
 		envSecret:           envSecret,
 	}
+	h.configureLocalAccounts(cfg)
 	h.startAttemptCleanup()
 	return h
 }
@@ -128,6 +139,7 @@ func (h *Handler) SetConfig(cfg *config.Config) {
 	h.mu.Lock()
 	h.cfg = cfg
 	h.mu.Unlock()
+	h.configureLocalAccounts(cfg)
 }
 
 // SetAuthManager updates the auth manager reference used by management endpoints.
@@ -260,7 +272,7 @@ func (h *Handler) SetPostAuthPersistHook(hook coreauth.PostAuthHook) {
 }
 
 // Middleware enforces access control for management endpoints.
-// All requests (local and remote) require a valid management key.
+// Requests require a valid management key, or an Authentik OIDC management session.
 // Additionally, remote access requires allow-remote-management=true.
 func (h *Handler) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -268,6 +280,11 @@ func (h *Handler) Middleware() gin.HandlerFunc {
 		c.Header("X-CPA-COMMIT", buildinfo.Commit)
 		c.Header("X-CPA-BUILD-DATE", buildinfo.BuildDate)
 		c.Header("X-CPA-SUPPORT-PLUGIN", pluginhost.SupportPluginHeaderValue())
+
+		if h.LocalAuthEnabled() {
+			h.localManagementMiddleware(c)
+			return
+		}
 
 		clientIP := c.ClientIP()
 		localClient := clientIP == "127.0.0.1" || clientIP == "::1"
@@ -284,6 +301,12 @@ func (h *Handler) Middleware() gin.HandlerFunc {
 		}
 		if provided == "" {
 			provided = c.GetHeader("X-Management-Key")
+		}
+		// Fall back to OIDC session cookie for browser SSO.
+		if provided == "" {
+			if _, raw := h.sessionFromRequest(c); raw != "" {
+				provided = raw
+			}
 		}
 
 		allowed, statusCode, errMsg := h.AuthenticateManagementKey(clientIP, localClient, provided)
@@ -305,6 +328,15 @@ func (h *Handler) AuthenticateManagementKey(clientIP string, localClient bool, p
 		return false, http.StatusForbidden, "remote management disabled"
 	}
 
+	if h.LocalAuthEnabled() {
+		h.mu.Lock()
+		allowRemote := h.cfg != nil && h.cfg.RemoteManagement.AllowRemote
+		h.mu.Unlock()
+		if !localClient && !allowRemote {
+			return false, http.StatusForbidden, "remote management disabled"
+		}
+		return false, http.StatusUnauthorized, "local session required"
+	}
 	cfg := h.cfg
 	var (
 		allowRemote bool
@@ -363,8 +395,24 @@ func (h *Handler) AuthenticateManagementKey(clientIP string, localClient bool, p
 		h.attemptsMu.Unlock()
 	}
 
-	if secretHash == "" && envSecret == "" {
+	// OIDC session tokens (from Authentik login) are accepted for management API.
+	if provided != "" && h.ValidateOIDCSessionToken(provided) {
+		reset()
+		return true, 0, ""
+	}
+
+	// When no classic secrets are configured, only OIDC is allowed.
+	if secretHash == "" && envSecret == "" && h.oidcConfig() == nil {
 		return false, http.StatusForbidden, "remote management key not set"
+	}
+	if secretHash == "" && envSecret == "" {
+		// OIDC-only mode: reject missing/invalid management keys without secret-key fallback.
+		if provided == "" {
+			fail()
+			return false, http.StatusUnauthorized, "missing management key"
+		}
+		fail()
+		return false, http.StatusUnauthorized, "invalid management key"
 	}
 
 	if provided == "" {

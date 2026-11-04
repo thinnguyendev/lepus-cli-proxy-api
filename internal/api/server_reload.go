@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/access"
@@ -17,6 +18,19 @@ import (
 	log "github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
 )
+
+// managementOIDCEnabled reports whether management OIDC SSO is fully configured.
+func managementOIDCEnabled(cfg *config.Config) bool {
+	if cfg == nil {
+		return false
+	}
+	o := cfg.RemoteManagement.OIDC
+	return o.Enabled &&
+		strings.TrimSpace(o.IssuerURL) != "" &&
+		strings.TrimSpace(o.ClientID) != "" &&
+		strings.TrimSpace(o.ClientSecret) != "" &&
+		strings.TrimSpace(o.RedirectURL) != ""
+}
 
 func (s *Server) applyAccessConfig(oldCfg, newCfg *config.Config) bool {
 	if s == nil || s.accessManager == nil || newCfg == nil {
@@ -122,9 +136,10 @@ func (s *Server) UpdateClientsContext(ctx context.Context, cfg *config.Config) b
 
 	prevSecretEmpty := true
 	if oldCfg != nil {
-		prevSecretEmpty = oldCfg.RemoteManagement.SecretKey == ""
+		prevSecretEmpty = oldCfg.RemoteManagement.SecretKey == "" && !managementOIDCEnabled(oldCfg) && !oldCfg.RemoteManagement.LocalAuth.Enabled
 	}
-	newSecretEmpty := cfg.RemoteManagement.SecretKey == ""
+	// Management is available when secret-key is set OR OIDC SSO is fully configured.
+	newSecretEmpty := cfg.RemoteManagement.SecretKey == "" && !managementOIDCEnabled(cfg) && !cfg.RemoteManagement.LocalAuth.Enabled
 	if s.envManagementSecret {
 		s.registerManagementRoutes()
 		if s.managementRoutesEnabled.CompareAndSwap(false, true) {
@@ -137,13 +152,13 @@ func (s *Server) UpdateClientsContext(ctx context.Context, cfg *config.Config) b
 		case prevSecretEmpty && !newSecretEmpty:
 			s.registerManagementRoutes()
 			if s.managementRoutesEnabled.CompareAndSwap(false, true) {
-				log.Info("management routes enabled after secret key update")
+				log.Info("management routes enabled after secret key / OIDC update")
 			} else {
 				s.managementRoutesEnabled.Store(true)
 			}
 		case !prevSecretEmpty && newSecretEmpty:
 			if s.managementRoutesEnabled.CompareAndSwap(true, false) {
-				log.Info("management routes disabled after secret key removal")
+				log.Info("management routes disabled after secret key / OIDC removal")
 			} else {
 				s.managementRoutesEnabled.Store(false)
 			}

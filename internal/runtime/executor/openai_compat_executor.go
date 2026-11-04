@@ -65,8 +65,18 @@ func (e *OpenAICompatExecutor) PrepareRequest(req *http.Request, auth *cliproxya
 	if auth != nil {
 		attrs = auth.Attributes
 	}
-	util.ApplyCustomHeadersFromAttrs(req, attrs)
+	e.applyCompatIdentityHeaders(req, attrs)
 	return nil
+}
+
+func (e *OpenAICompatExecutor) applyCompatIdentityHeaders(req *http.Request, attrs map[string]string, clientHeaders ...http.Header) {
+	util.ApplyCustomHeadersFromAttrs(req, attrs, clientHeaders...)
+	provider := ""
+	if e != nil {
+		provider = e.provider
+	}
+	applyOpenCodeFreeIdentityHeaders(req, provider)
+	applyAgentRouterIdentityHeaders(req, provider)
 }
 
 // HttpRequest injects OpenAI-compatible credentials into the request and executes it.
@@ -157,7 +167,7 @@ func (e *OpenAICompatExecutor) Execute(ctx context.Context, auth *cliproxyauth.A
 	if auth != nil {
 		attrs = auth.Attributes
 	}
-	util.ApplyCustomHeadersFromAttrs(httpReq, attrs, opts.Headers)
+	e.applyCompatIdentityHeaders(httpReq, attrs, opts.Headers)
 	var authID, authLabel, authType, authValue string
 	if auth != nil {
 		authID = auth.ID
@@ -251,7 +261,7 @@ func (e *OpenAICompatExecutor) executeImages(ctx context.Context, auth *cliproxy
 	if auth != nil {
 		attrs = auth.Attributes
 	}
-	util.ApplyCustomHeadersFromAttrs(httpReq, attrs, opts.Headers)
+	e.applyCompatIdentityHeaders(httpReq, attrs, opts.Headers)
 	var authID, authLabel, authType, authValue string
 	if auth != nil {
 		authID = auth.ID
@@ -352,7 +362,12 @@ func (e *OpenAICompatExecutor) ExecuteStream(ctx context.Context, auth *cliproxy
 
 	// Request usage data in the final streaming chunk so that token statistics
 	// are captured even when the upstream is an OpenAI-compatible provider.
-	translated = helps.SetBoolIfDifferent(translated, "stream_options.include_usage", true)
+	// AgentRouter/OneAPI may emit `data: null` keepalives and a trailing usage
+	// chunk with empty choices; skip forcing include_usage so strict clients
+	// (ChatCompletionChunk serde) do not fail on `null`.
+	if !isAgentRouterProvider(e.Identifier()) {
+		translated = helps.SetBoolIfDifferent(translated, "stream_options.include_usage", true)
+	}
 	reporter.SetTranslatedReasoningEffort(translated, to.String())
 
 	url := strings.TrimSuffix(baseURL, "/") + "/chat/completions"
@@ -369,7 +384,7 @@ func (e *OpenAICompatExecutor) ExecuteStream(ctx context.Context, auth *cliproxy
 	if auth != nil {
 		attrs = auth.Attributes
 	}
-	util.ApplyCustomHeadersFromAttrs(httpReq, attrs, opts.Headers)
+	e.applyCompatIdentityHeaders(httpReq, attrs, opts.Headers)
 	httpReq.Header.Set("Accept", "text/event-stream")
 	httpReq.Header.Set("Cache-Control", "no-cache")
 	var authID, authLabel, authType, authValue string
@@ -465,6 +480,9 @@ func (e *OpenAICompatExecutor) ExecuteStream(ctx context.Context, auth *cliproxy
 			}
 			dataPayload := bytes.TrimSpace(bytes.Join(dataLines, []byte("\n")))
 			isDone := bytes.Equal(dataPayload, []byte("[DONE]"))
+			if !isDone && openAICompatIgnorableStreamData(dataPayload) {
+				return false
+			}
 			if isDone && openAICompatErrorEvent(eventName) {
 				publishStreamError(statusErr{code: http.StatusBadGateway, msg: "upstream error event ended before [DONE]"}, false)
 				return true
@@ -483,6 +501,9 @@ func (e *OpenAICompatExecutor) ExecuteStream(ctx context.Context, auth *cliproxy
 			streamLine := append([]byte("data: "), dataPayload...)
 			chunks := helps.TranslateStreamWithClaudeInputTokens(ctx, to, responseFormat, req.Model, opts.OriginalRequest, translated, streamLine, &param, claudeInputTokens)
 			for i := range chunks {
+				if openAICompatIgnorableStreamChunk(chunks[i]) {
+					continue
+				}
 				select {
 				case out <- cliproxyexecutor.StreamChunk{Payload: chunks[i]}:
 				case <-ctx.Done():
@@ -608,7 +629,7 @@ func (e *OpenAICompatExecutor) executeImagesStream(ctx context.Context, auth *cl
 	if auth != nil {
 		attrs = auth.Attributes
 	}
-	util.ApplyCustomHeadersFromAttrs(httpReq, attrs, opts.Headers)
+	e.applyCompatIdentityHeaders(httpReq, attrs, opts.Headers)
 	var authID, authLabel, authType, authValue string
 	if auth != nil {
 		authID = auth.ID
@@ -923,6 +944,23 @@ func (e *OpenAICompatExecutor) resolveCredentials(auth *cliproxyauth.Auth) (base
 		baseURL = strings.TrimSpace(auth.Attributes["base_url"])
 		apiKey = strings.TrimSpace(auth.Attributes["api_key"])
 	}
+	if auth.Metadata != nil {
+		if apiKey == "" {
+			if v, ok := auth.Metadata["api_key"].(string); ok {
+				apiKey = strings.TrimSpace(v)
+			}
+		}
+		if apiKey == "" {
+			if v, ok := auth.Metadata["api-key"].(string); ok {
+				apiKey = strings.TrimSpace(v)
+			}
+		}
+		if baseURL == "" {
+			if v, ok := auth.Metadata["base_url"].(string); ok {
+				baseURL = strings.TrimSpace(v)
+			}
+		}
+	}
 	return
 }
 
@@ -972,6 +1010,39 @@ func (e *OpenAICompatExecutor) overrideModel(payload []byte, model string) []byt
 		return payload
 	}
 	return helps.SetStringIfDifferent(payload, "model", model)
+}
+
+func openAICompatIgnorableStreamData(payload []byte) bool {
+	p := bytes.TrimSpace(payload)
+	if len(p) == 0 {
+		return true
+	}
+	if bytes.Equal(p, []byte("[DONE]")) {
+		return false
+	}
+	switch {
+	case bytes.Equal(p, []byte("null")),
+		bytes.EqualFold(p, []byte("undefined")),
+		bytes.Equal(p, []byte("true")),
+		bytes.Equal(p, []byte("false")):
+		return true
+	}
+	return p[0] != '{'
+}
+
+func openAICompatIgnorableStreamChunk(chunk []byte) bool {
+	p := bytes.TrimSpace(chunk)
+	if len(p) == 0 {
+		return true
+	}
+	for _, line := range bytes.Split(p, []byte("\n")) {
+		line = bytes.TrimSpace(line)
+		if !bytes.HasPrefix(line, []byte("data:")) {
+			continue
+		}
+		return openAICompatIgnorableStreamData(bytes.TrimSpace(line[len("data:"):]))
+	}
+	return openAICompatIgnorableStreamData(p)
 }
 
 func openAICompatErrorEvent(eventName string) bool {

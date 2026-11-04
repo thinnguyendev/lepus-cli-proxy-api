@@ -423,6 +423,11 @@ func (e *ClaudeExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.A
 			}
 			for scanner.Scan() {
 				line := scanner.Bytes()
+				if gjson.GetBytes(bytes.TrimSpace(bytes.TrimPrefix(line, []byte("data:"))), "type").String() == "error" {
+					root := gjson.ParseBytes(bytes.TrimSpace(bytes.TrimPrefix(line, []byte("data:"))))
+					emitResponseError(statusErr{code: helps.ClaudeStreamErrorStatus(root.Get("error.type").String()), msg: root.Get("error.message").String()})
+					return
+				}
 				observeClaudeStreamLine(line, &upstreamMessageID, &upstreamCompleted)
 				helps.AppendAPIResponseChunk(ctx, e.cfg, line)
 				if detail, ok := helps.ParseClaudeStreamUsage(line); ok {
@@ -472,6 +477,11 @@ func (e *ClaudeExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.A
 		upstreamCompleted := false
 		for scanner.Scan() {
 			line := scanner.Bytes()
+			if gjson.GetBytes(bytes.TrimSpace(bytes.TrimPrefix(line, []byte("data:"))), "type").String() == "error" {
+				root := gjson.ParseBytes(bytes.TrimSpace(bytes.TrimPrefix(line, []byte("data:"))))
+				emitResponseError(statusErr{code: helps.ClaudeStreamErrorStatus(root.Get("error.type").String()), msg: root.Get("error.message").String()})
+				return
+			}
 			observeClaudeStreamLine(line, &upstreamMessageID, &upstreamCompleted)
 			helps.AppendAPIResponseChunk(ctx, e.cfg, line)
 			if detail, ok := helps.ParseClaudeStreamUsage(line); ok {
@@ -563,7 +573,11 @@ func validateClaudeStreamingResponse(data []byte) error {
 			if message == "" {
 				message = "unknown upstream error"
 			}
-			return statusErr{code: http.StatusBadGateway, msg: "claude executor: upstream returned error event: " + message}
+			status := http.StatusBadGateway
+			if root.Get("error.type").String() == "rate_limit_error" {
+				status = http.StatusTooManyRequests
+			}
+			return statusErr{code: status, msg: "claude executor: upstream returned error event: " + message}
 		case "message_start":
 			message := root.Get("message")
 			if strings.TrimSpace(message.Get("id").String()) == "" || strings.TrimSpace(message.Get("model").String()) == "" {

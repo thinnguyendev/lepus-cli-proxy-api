@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -120,6 +121,9 @@ func (s *Server) registerManagementRoutes() {
 		mgmt.PATCH("/force-model-prefix", s.mgmt.PutForceModelPrefix)
 
 		mgmt.GET("/routing/strategy", s.mgmt.GetRoutingStrategy)
+		mgmt.GET("/account-routing", s.mgmt.GetAccountRouting)
+		mgmt.POST("/zai-start-routing/sync", s.mgmt.SyncZAIStartAccounts)
+		mgmt.PUT("/account-routing", s.mgmt.PutAccountRouting)
 		mgmt.PUT("/routing/strategy", s.mgmt.PutRoutingStrategy)
 		mgmt.PATCH("/routing/strategy", s.mgmt.PutRoutingStrategy)
 
@@ -142,6 +146,7 @@ func (s *Server) registerManagementRoutes() {
 		mgmt.PUT("/openai-compatibility", s.mgmt.PutOpenAICompat)
 		mgmt.PATCH("/openai-compatibility", s.mgmt.PatchOpenAICompat)
 		mgmt.DELETE("/openai-compatibility", s.mgmt.DeleteOpenAICompat)
+		mgmt.POST("/openai-compatibility/refresh-models", s.mgmt.RefreshOpenAICompatModels)
 
 		mgmt.GET("/vertex-api-key", s.mgmt.GetVertexCompatKeys)
 		mgmt.PUT("/vertex-api-key", s.mgmt.PutVertexCompatKeys)
@@ -149,6 +154,8 @@ func (s *Server) registerManagementRoutes() {
 		mgmt.DELETE("/vertex-api-key", s.mgmt.DeleteVertexCompatKey)
 
 		mgmt.GET("/oauth-excluded-models", s.mgmt.GetOAuthExcludedModels)
+		mgmt.GET("/model-access", s.mgmt.GetModelAccess)
+		mgmt.PUT("/model-access", s.mgmt.PutModelAccess)
 		mgmt.PUT("/oauth-excluded-models", s.mgmt.PutOAuthExcludedModels)
 		mgmt.PATCH("/oauth-excluded-models", s.mgmt.PatchOAuthExcludedModels)
 		mgmt.DELETE("/oauth-excluded-models", s.mgmt.DeleteOAuthExcludedModels)
@@ -177,6 +184,9 @@ func (s *Server) registerManagementRoutes() {
 		mgmt.GET("/codex-auth-url", s.mgmt.RequestCodexToken)
 		mgmt.GET("/antigravity-auth-url", s.mgmt.RequestAntigravityToken)
 		mgmt.GET("/kimi-auth-url", s.mgmt.RequestKimiToken)
+		mgmt.GET("/zai-auth-url", s.mgmt.RequestZAIToken)
+		mgmt.GET("/zai-quota", s.mgmt.GetZAIQuota)
+		mgmt.POST("/zai-start-routing", s.mgmt.EnableZAIStartRouting)
 		mgmt.GET("/xai-auth-url", s.mgmt.RequestXAIToken)
 		mgmt.GET("/get-auth-status", s.mgmt.GetAuthStatus)
 		mgmt.DELETE("/oauth-session", s.mgmt.CancelAuthSession)
@@ -316,5 +326,32 @@ func (s *Server) serveManagementControlPanel(c *gin.Context) {
 		}
 	}
 
+	// Always revalidate management UI so OIDC bootstrap is not stuck in browser cache.
+	c.Header("Cache-Control", "no-store, no-cache, must-revalidate")
+	c.Header("Pragma", "no-cache")
 	c.File(filePath)
+}
+
+func (s *Server) serveProviderLogo(c *gin.Context) {
+	name := strings.ToLower(strings.TrimSpace(c.Param("name")))
+	name = strings.TrimSuffix(name, filepath.Ext(name))
+	switch name {
+	case "opencode", "opencode-free", "oc":
+		name = "opencode"
+	case "commandcode", "command-code", "cmc":
+		name = "commandcode"
+	default:
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	dir := managementasset.StaticDir(s.configFilePath)
+	for _, ext := range []string{".svg", ".png"} {
+		p := filepath.Join(dir, "logos", name+ext)
+		if _, err := os.Stat(p); err == nil {
+			c.Header("Cache-Control", "public, max-age=86400")
+			c.File(p)
+			return
+		}
+	}
+	c.AbortWithStatus(http.StatusNotFound)
 }

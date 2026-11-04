@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	internalconfig "github.com/router-for-me/CLIProxyAPI/v7/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/registry"
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/thinking"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v7/sdk/cliproxy/executor"
@@ -844,6 +845,9 @@ func (m *Manager) normalizeProviders(providers []string) []string {
 	seen := make(map[string]struct{}, len(providers))
 	for _, provider := range providers {
 		p := strings.TrimSpace(strings.ToLower(provider))
+		if cfg, _ := m.runtimeConfig.Load().(*internalconfig.Config); cfg != nil && cfg.ModelAccess.ProviderDisabled(p) {
+			continue
+		}
 		if p == "" {
 			continue
 		}

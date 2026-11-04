@@ -2796,6 +2796,15 @@ func TestClaudeExecutor_ExecuteOpenAINonStreamRejectsClaudeErrorEvent(t *testing
 	}
 }
 
+func TestClaudeExecutor_NonStreamPreservesRateLimitFromSSE(t *testing.T) {
+	body := ": waiting\n\ndata: {\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"model concurrency limit exceeded\"}}\n\n"
+	_, err := executeOpenAIChatCompletionThroughClaude(t, body)
+	if err == nil {
+		t.Fatal("expected rate limit error")
+	}
+	assertStatusErr(t, err, http.StatusTooManyRequests)
+}
+
 func TestClaudeExecutor_ExecuteOpenAINonStreamRejectsIncompleteClaudeStream(t *testing.T) {
 	body := strings.Join([]string{
 		`data: {"type":"message_start","message":{"id":"msg_123","model":"claude-3-5-sonnet-20241022"}}`,

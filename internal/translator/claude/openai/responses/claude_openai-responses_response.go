@@ -15,6 +15,7 @@ import (
 )
 
 type claudeToResponsesState struct {
+	Failed             bool
 	Seq                int
 	ResponseID         string
 	CreatedAt          int64
@@ -462,6 +463,9 @@ func ConvertClaudeResponseToOpenAIResponses(ctx context.Context, modelName strin
 		}
 	}
 	st := (*param).(*claudeToResponsesState)
+	if st.Failed {
+		return nil
+	}
 
 	// Expect `data: {..}` from Claude clients
 	if !bytes.HasPrefix(rawJSON, dataTag) {
@@ -477,6 +481,26 @@ func ConvertClaudeResponseToOpenAIResponses(ctx context.Context, modelName strin
 	nextSeq := func() int { st.Seq++; return st.Seq }
 
 	switch ev {
+	case "error":
+		st.Failed = true
+		code := "server_error"
+		switch root.Get("error.type").String() {
+		case "rate_limit_error":
+			code = "rate_limit_exceeded"
+		case "invalid_request_error":
+			code = "invalid_prompt"
+		}
+		message := root.Get("error.message").String()
+		if message == "" {
+			message = "Upstream model request failed"
+		}
+		failed := []byte(`{"type":"response.failed","sequence_number":0,"response":{"id":"","object":"response","created_at":0,"status":"failed","error":{"code":"","message":""},"output":[]}}`)
+		failed, _ = sjson.SetBytes(failed, "sequence_number", nextSeq())
+		failed, _ = sjson.SetBytes(failed, "response.id", st.ResponseID)
+		failed, _ = sjson.SetBytes(failed, "response.created_at", st.CreatedAt)
+		failed, _ = sjson.SetBytes(failed, "response.error.code", code)
+		failed, _ = sjson.SetBytes(failed, "response.error.message", message)
+		return [][]byte{emitEvent("response.failed", failed)}
 	case "message_start":
 		if msg := root.Get("message"); msg.Exists() {
 			st.ResponseID = msg.Get("id").String()

@@ -288,8 +288,13 @@ func (s *ConfigSynthesizer) synthesizeOpenAICompat(ctx *SynthesisContext) []*cor
 		if compat.Disabled {
 			continue
 		}
-		prefix := strings.TrimSpace(compat.Prefix)
 		providerName := strings.ToLower(strings.TrimSpace(compat.Name))
+		if FileManagedOpenAICompatName(providerName) != "" {
+			// Keys and request stats live in auth JSON files (Auth Files).
+			// Keep the model catalog in config, but do not synthesize a second auth.
+			continue
+		}
+		prefix := strings.TrimSpace(compat.Prefix)
 		if providerName == "" {
 			providerName = "openai-compatibility"
 		}
@@ -333,6 +338,7 @@ func (s *ConfigSynthesizer) synthesizeOpenAICompat(ctx *SynthesisContext) []*cor
 				ID:         id,
 				Provider:   internalProviderKey,
 				Label:      compat.Name,
+				Disabled:   entry.Disabled,
 				Prefix:     prefix,
 				Status:     coreauth.StatusActive,
 				ProxyURL:   proxyURL,
@@ -343,6 +349,9 @@ func (s *ConfigSynthesizer) synthesizeOpenAICompat(ctx *SynthesisContext) []*cor
 			}
 			if len(a.Metadata) == 0 {
 				a.Metadata = nil
+			}
+			if entry.Disabled {
+				a.Status = coreauth.StatusDisabled
 			}
 			out = append(out, a)
 			createdEntries++

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/redisqueue"
 	log "github.com/sirupsen/logrus"
@@ -75,6 +76,9 @@ func (s *Server) handleRedisConnection(conn net.Conn, reader *bufio.Reader) {
 				_ = writeRedisError(writer, "ERR "+errRead.Error())
 				_ = writer.Flush()
 			}
+			return
+		}
+		if s.rejectRedisLocalAuth(writer) {
 			return
 		}
 		if len(args) == 0 {
@@ -223,6 +227,17 @@ func (s *Server) handleRedisConnection(conn net.Conn, reader *bufio.Reader) {
 	}
 }
 
+func (s *Server) rejectRedisLocalAuth(writer *bufio.Writer) bool {
+	if s.mgmt == nil || !s.mgmt.LocalAuthEnabled() {
+		return false
+	}
+	_ = writeRedisError(writer, "ERR redis management disabled in local-auth mode")
+	if errFlush := writer.Flush(); errFlush != nil {
+		log.Errorf("redis protocol flush error: %v", errFlush)
+	}
+	return true
+}
+
 func subscribeRedisChannel(channel string) (<-chan []byte, func(), bool) {
 	switch strings.ToLower(strings.TrimSpace(channel)) {
 	case redisUsageChannel:
@@ -257,9 +272,21 @@ func (s *Server) streamRedisSubscription(reader *bufio.Reader, writer *bufio.Wri
 	commands := make(chan redisSubscriptionCommand, 1)
 	go readRedisSubscriptionCommands(reader, commands, done)
 
+	// Recheck mode even when an existing subscription is idle.
+	modeCheck := time.NewTicker(100 * time.Millisecond)
+	defer modeCheck.Stop()
+
 	for {
+		if s.rejectRedisLocalAuth(writer) {
+			return
+		}
 		select {
+		case <-modeCheck.C:
+			continue
 		case msg, ok := <-messages:
+			if s.rejectRedisLocalAuth(writer) {
+				return
+			}
 			if !ok {
 				return
 			}
@@ -272,6 +299,9 @@ func (s *Server) streamRedisSubscription(reader *bufio.Reader, writer *bufio.Wri
 				return
 			}
 		case command, ok := <-commands:
+			if s.rejectRedisLocalAuth(writer) {
+				return
+			}
 			if !ok {
 				return
 			}

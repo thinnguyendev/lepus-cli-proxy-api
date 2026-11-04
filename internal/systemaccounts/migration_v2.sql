@@ -1,0 +1,16 @@
+UPDATE system_accounts SET email = lower(btrim(email));
+DELETE FROM system_account_sessions;
+ALTER TABLE system_accounts ADD CONSTRAINT system_accounts_email_required CHECK (email <> '' AND email = lower(btrim(email)) AND email LIKE '%@%');
+CREATE UNIQUE INDEX system_accounts_email_unique ON system_accounts(email);
+ALTER TABLE system_account_sessions ADD COLUMN id uuid;
+UPDATE system_account_sessions SET id = gen_random_uuid();
+ALTER TABLE system_account_sessions ALTER COLUMN id SET NOT NULL;
+CREATE UNIQUE INDEX system_account_sessions_id_unique ON system_account_sessions(id);
+ALTER TABLE system_account_sessions ADD COLUMN last_seen_at timestamptz;
+ALTER TABLE system_account_sessions ADD COLUMN idle_expires_at timestamptz;
+UPDATE system_account_sessions SET last_seen_at = created_at, idle_expires_at = LEAST(expires_at, created_at + interval '30 minutes');
+ALTER TABLE system_account_sessions ALTER COLUMN last_seen_at SET NOT NULL;
+ALTER TABLE system_account_sessions ALTER COLUMN idle_expires_at SET NOT NULL;
+ALTER TABLE system_account_sessions ADD COLUMN user_agent text NOT NULL DEFAULT '';
+ALTER TABLE system_account_sessions ADD COLUMN ip text NOT NULL DEFAULT '';
+ALTER TABLE system_account_sessions ADD CONSTRAINT system_account_sessions_idle_bounds CHECK (idle_expires_at <= expires_at AND idle_expires_at > last_seen_at);

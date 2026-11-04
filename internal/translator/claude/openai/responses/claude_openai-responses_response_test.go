@@ -31,6 +31,27 @@ func parseClaudeResponsesSSEEvent(t *testing.T, chunk []byte) (string, gjson.Res
 	return event, gjson.Parse(data)
 }
 
+func TestConvertClaudeResponseToOpenAIResponses_UpstreamErrorIsTerminal(t *testing.T) {
+	var param any
+	ConvertClaudeResponseToOpenAIResponses(context.Background(), "glm-5.3", nil, nil,
+		[]byte(`data: {"type":"message_start","message":{"id":"msg_error"}}`), &param)
+	outputs := ConvertClaudeResponseToOpenAIResponses(context.Background(), "glm-5.3", nil, nil,
+		[]byte(`data: {"type":"error","error":{"type":"rate_limit_error","message":"Start Plan is busy"}}`), &param)
+	if len(outputs) != 1 {
+		t.Fatalf("expected one terminal error event, got %d", len(outputs))
+	}
+	event, data := parseClaudeResponsesSSEEvent(t, outputs[0])
+	if event != "response.failed" || data.Get("response.status").String() != "failed" ||
+		data.Get("response.error.message").String() != "Start Plan is busy" ||
+		data.Get("response.error.code").String() != "rate_limit_exceeded" {
+		t.Fatalf("upstream error was not preserved: %s", outputs[0])
+	}
+	if extra := ConvertClaudeResponseToOpenAIResponses(context.Background(), "glm-5.3", nil, nil,
+		[]byte(`data: {"type":"message_stop"}`), &param); len(extra) != 0 {
+		t.Fatalf("received completion after terminal error: %s", extra)
+	}
+}
+
 func TestConvertClaudeResponseToOpenAIResponses_CreatedIncludesOriginalRequestModel(t *testing.T) {
 	request := []byte(`{"model":"original-claude-model"}`)
 	translatedRequest := []byte(`{"model":"translated-claude-model"}`)

@@ -114,6 +114,10 @@ func TestListAuthFiles_IncludesRecentRequestsBuckets(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected recent_requests array, got %#v", fileEntry["recent_requests"])
 	}
+	if fileEntry["has_api_key"] != false {
+		t.Fatalf("expected has_api_key false for runtime-only oauth, got %#v", fileEntry["has_api_key"])
+	}
+
 	if len(recentRaw) != 20 {
 		t.Fatalf("expected 20 recent_requests buckets, got %d", len(recentRaw))
 	}
@@ -131,5 +135,65 @@ func TestListAuthFiles_IncludesRecentRequestsBuckets(t *testing.T) {
 		if _, ok := bucket["failed"].(float64); !ok {
 			t.Fatalf("expected bucket failed number at %d, got %#v", idx, bucket["failed"])
 		}
+	}
+}
+
+func TestListAuthFiles_ExposesMaskedCommandCodeAPIKey(t *testing.T) {
+	t.Setenv("MANAGEMENT_PASSWORD", "")
+
+	manager := coreauth.NewManager(nil, nil, nil)
+	record := &coreauth.Auth{
+		ID:       "commandcode.json",
+		FileName: "commandcode.json",
+		Provider: "commandcode",
+		Label:    "Command Code",
+		Prefix:   "cmc",
+		Status:   coreauth.StatusActive,
+		Success:  3,
+		Failed:   1,
+		Attributes: map[string]string{
+			"path":         "/tmp/commandcode.json",
+			"compat_name":  "commandcode",
+			"provider_key": "openai-compatible-commandcode",
+			"base_url":     "https://api.commandcode.ai/provider/v1",
+			"api_key":      "user_supersecretkeyUI",
+		},
+	}
+	if _, errRegister := manager.Register(context.Background(), record); errRegister != nil {
+		t.Fatalf("failed to register auth record: %v", errRegister)
+	}
+
+	h := NewHandlerWithoutConfigFilePath(&config.Config{AuthDir: t.TempDir()}, manager)
+	rec := httptest.NewRecorder()
+	ginCtx, _ := gin.CreateTestContext(rec)
+	ginCtx.Request = httptest.NewRequest(http.MethodGet, "/v0/management/auth-files", nil)
+	h.ListAuthFiles(ginCtx)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected list status %d, got %d with body %s", http.StatusOK, rec.Code, rec.Body.String())
+	}
+
+	var payload map[string]any
+	if errUnmarshal := json.Unmarshal(rec.Body.Bytes(), &payload); errUnmarshal != nil {
+		t.Fatalf("failed to decode list payload: %v", errUnmarshal)
+	}
+	filesRaw, _ := payload["files"].([]any)
+	if len(filesRaw) != 1 {
+		t.Fatalf("expected 1 auth entry, got %d", len(filesRaw))
+	}
+	fileEntry, _ := filesRaw[0].(map[string]any)
+	if fileEntry["has_api_key"] != true {
+		t.Fatalf("has_api_key = %#v", fileEntry["has_api_key"])
+	}
+	if fileEntry["api_key_masked"] == "user_supersecretkeyUI" {
+		t.Fatal("api key was not masked")
+	}
+	if fileEntry["compat_name"] != "commandcode" {
+		t.Fatalf("compat_name = %#v", fileEntry["compat_name"])
+	}
+	if fileEntry["prefix"] != "cmc" {
+		t.Fatalf("prefix = %#v", fileEntry["prefix"])
+	}
+	if fileEntry["success"].(float64) != 3 || fileEntry["failed"].(float64) != 1 {
+		t.Fatalf("success/failed = %#v/%#v", fileEntry["success"], fileEntry["failed"])
 	}
 }

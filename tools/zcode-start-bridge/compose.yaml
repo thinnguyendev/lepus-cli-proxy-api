@@ -1,0 +1,19 @@
+services:
+  zcode-start-bridge:
+    build: .
+    image: cli-zcode-start-bridge:3.16.3
+    container_name: cli-zcode-start-bridge
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    shm_size: 256m
+    tmpfs:
+      - /data:rw,nosuid,nodev,mode=0700,size=1g
+      - /tmp:rw,nosuid,nodev,mode=1777,size=256m
+    volumes:
+      - ${ZCODE_RUNTIME_DIR:-/opt/cli-proxy-api/zcode/3.16.3}:/app:ro
+    healthcheck:
+      test: [CMD, python3, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8318/health').read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

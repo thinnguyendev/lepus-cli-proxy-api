@@ -5,6 +5,13 @@ host: ""
 # Server port
 port: 8317
 
+# Global access controls. Use exact public model IDs and registered provider keys.
+# Disabled models are hidden from model catalogs and cannot be called directly.
+# Disabling a provider leaves shared models available through other enabled providers.
+model-access:
+  disabled-providers: []
+  disabled-models: []
+
 # TLS settings for HTTPS. When enabled, the server listens with the provided certificate and key.
 tls:
   enable: false
@@ -215,6 +222,8 @@ quota-exceeded:
 # Routing strategy for selecting credentials when multiple match.
 routing:
   strategy: "round-robin" # round-robin (default), weighted-round-robin, fill-first
+  rotation-batch-size: 1 # Consecutive requests per account in round-robin mode.
+  zai-start-concurrency: 1 # Independent native turn limit per Z.ai account (1-8).
   # weighted-round-robin uses each credential's integer weight (default 1, maximum 1,000,000).
   # Non-positive weights exclude the credential while this strategy is active.
   # For OAuth/file credentials, add a top-level numeric "weight" field to the auth JSON.

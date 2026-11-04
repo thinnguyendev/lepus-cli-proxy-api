@@ -17,6 +17,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/credentialweight"
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/registry"
+	"github.com/router-for-me/CLIProxyAPI/v7/internal/util"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v7/sdk/cliproxy/auth"
 	log "github.com/sirupsen/logrus"
 	"github.com/tidwall/gjson"
@@ -101,10 +102,24 @@ func (h *Handler) ListAuthFiles(c *gin.Context) {
 	auths := h.authManager.List()
 	files := make([]gin.H, 0, len(auths))
 	for _, auth := range auths {
+		if zaiAuthPlan(auth) != "" && (nameFilter == "" || strings.HasPrefix(nameFilter, "zai-account-")) {
+			continue
+		}
 		if !matchesAuthFileLookup(auth, nameFilter, authIndexFilter) {
 			continue
 		}
 		if entry := h.buildAuthFileEntry(auth); entry != nil {
+			files = append(files, entry)
+		}
+	}
+	for i, group := range h.zaiAccountGroups(auths) {
+		if nameFilter != "" && nameFilter != group.id {
+			continue
+		}
+		if authIndexFilter != "" && lockedAuthIndex(group.members[0]) != authIndexFilter {
+			continue
+		}
+		if entry := h.buildZAIAccountEntry(group, i+1); entry != nil {
 			files = append(files, entry)
 		}
 	}
@@ -192,6 +207,18 @@ func (h *Handler) GetAuthFileModels(c *gin.Context) {
 	// Get models from registry
 	reg := registry.GetGlobalRegistry()
 	models := reg.GetModelsForClient(authID)
+	if group := h.findZAIAccount(name); group != nil {
+		models = nil
+		seen := map[string]bool{}
+		for _, member := range group.members {
+			for _, model := range reg.GetModelsForClient(member.ID) {
+				if model != nil && !seen[model.ID] {
+					models = append(models, model)
+					seen[model.ID] = true
+				}
+			}
+		}
+	}
 
 	result := make([]gin.H, 0, len(models))
 	for _, m := range models {
@@ -314,8 +341,12 @@ func (h *Handler) buildAuthFileEntryLocked(auth *coreauth.Auth) gin.H {
 		return nil
 	}
 	auth.EnsureIndex()
+	zaiPlan := zaiAuthPlan(auth)
 	runtimeOnly := isRuntimeOnlyAuth(auth)
-	if runtimeOnly && (auth.Disabled || auth.Status == coreauth.StatusDisabled) {
+	if zaiPlan != "" {
+		runtimeOnly = true
+	}
+	if runtimeOnly && zaiPlan == "" && (auth.Disabled || auth.Status == coreauth.StatusDisabled) {
 		return nil
 	}
 	path := strings.TrimSpace(authAttribute(auth, "path"))
@@ -342,6 +373,16 @@ func (h *Handler) buildAuthFileEntryLocked(auth *coreauth.Auth) gin.H {
 		"size":           int64(0),
 	}
 	entry["success"] = auth.Success
+	if zaiPlan != "" {
+		entry["type"], entry["provider"] = "zai", "zai"
+		entry["config_backed"], entry["plan"] = true, zaiPlan
+		entry["label"] = "Z.ai " + strings.ToUpper(zaiPlan[:1]) + zaiPlan[1:] + " Plan · " + auth.Index
+		for _, pattern := range strings.Split(auth.Attributes["excluded_models"], ",") {
+			if strings.TrimSpace(pattern) == "*" {
+				entry["disabled"], entry["status"] = true, coreauth.StatusDisabled
+			}
+		}
+	}
 	entry["failed"] = auth.Failed
 	entry["recent_requests"] = auth.RecentRequestsSnapshot(time.Now())
 	entry["quota"] = quotaObservationPayloadForProvider(auth.Provider, auth.Quota)
@@ -354,7 +395,7 @@ func (h *Handler) buildAuthFileEntryLocked(auth *coreauth.Auth) gin.H {
 	if projectID := authProjectID(auth); projectID != "" {
 		entry["project_id"] = projectID
 	}
-	if accountType, account := auth.AccountInfo(); accountType != "" || account != "" {
+	if accountType, account := auth.AccountInfo(); zaiPlan == "" && (accountType != "" || account != "") {
 		if accountType != "" {
 			entry["account_type"] = accountType
 		}
@@ -433,6 +474,21 @@ func (h *Handler) buildAuthFileEntryLocked(auth *coreauth.Auth) gin.H {
 	}
 	if requestRetry, ok := auth.RequestRetryOverride(); ok {
 		entry["request_retry"] = requestRetry
+	}
+	if prefix := strings.TrimSpace(auth.Prefix); prefix != "" {
+		entry["prefix"] = prefix
+	}
+	if baseURL := strings.TrimSpace(authAttribute(auth, "base_url")); baseURL != "" {
+		entry["base_url"] = baseURL
+	}
+	if compatName := strings.TrimSpace(authAttribute(auth, "compat_name")); compatName != "" {
+		entry["compat_name"] = compatName
+	}
+	if apiKey := strings.TrimSpace(authAttribute(auth, "api_key")); apiKey != "" {
+		entry["has_api_key"] = true
+		entry["api_key_masked"] = util.HideAPIKey(apiKey)
+	} else {
+		entry["has_api_key"] = false
 	}
 	return entry
 }

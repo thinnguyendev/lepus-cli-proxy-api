@@ -788,6 +788,13 @@ func applyClaudeHeadersWithNativeProfile(
 	if r == nil {
 		return nil
 	}
+	defer func() {
+		limit := 1
+		if cfg != nil {
+			limit = cfg.Routing.ZAIStartConcurrency
+		}
+		helps.ApplyZAIStartConcurrency(r, limit)
+	}()
 	hdrDefault := func(cfgVal, fallback string) string {
 		if cfgVal != "" {
 			return cfgVal

@@ -1,10 +1,44 @@
 package main
 
 import (
+	"flag"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/router-for-me/CLIProxyAPI/v7/internal/config"
 )
+
+func TestLocalAuthRejectsTUIBeforeStartup(t *testing.T) {
+	if os.Getenv("CLI_TEST_LOCAL_AUTH_TUI") == "1" {
+		flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ExitOnError)
+		os.Args = append([]string{os.Args[0]}, strings.Split(os.Getenv("CLI_TEST_LOCAL_AUTH_FLAGS"), " ")...)
+		os.Args = append(os.Args, "--config", os.Getenv("CLI_TEST_LOCAL_AUTH_CONFIG"))
+		main()
+		return
+	}
+	for _, flags := range []string{"--tui", "--standalone", "--tui --standalone", "--tui --codex-login"} {
+		t.Run(flags, func(t *testing.T) {
+			configPath := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(configPath, []byte("remote-management:\n  local-auth:\n    enabled: true\nauth-dir: /dev/null/invalid-auth-dir\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			command := exec.Command(os.Args[0], "-test.run=^TestLocalAuthRejectsTUIBeforeStartup$")
+			command.Dir = t.TempDir()
+			command.Env = append(os.Environ(), "CLI_TEST_LOCAL_AUTH_TUI=1", "CLI_TEST_LOCAL_AUTH_FLAGS="+flags, "CLI_TEST_LOCAL_AUTH_CONFIG="+configPath,
+				"HOME_JWT=", "home_jwt=", "PGSTORE_DSN=", "pgstore_dsn=", "GITSTORE_GIT_URL=", "gitstore_git_url=", "OBJECTSTORE_ENDPOINT=", "objectstore_endpoint=")
+			output, err := command.CombinedOutput()
+			if err != nil {
+				t.Fatalf("startup check failed: %v\n%s", err, output)
+			}
+			if !strings.Contains(string(output), "TUI error: --tui and --standalone are unavailable in local-auth mode; use the web management UI") {
+				t.Fatalf("expected clear local-auth rejection before startup, got:\n%s", output)
+			}
+		})
+	}
+}
 
 func TestShouldEnableExampleAPIKeySafeMode(t *testing.T) {
 	cfgWithExampleKey := &config.Config{

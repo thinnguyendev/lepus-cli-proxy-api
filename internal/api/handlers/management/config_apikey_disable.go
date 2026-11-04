@@ -127,6 +127,21 @@ func toggleConfigAPIKeyExcludedAll(cfg *config.Config, auth *coreauth.Auth, disa
 			return true, nil
 		}
 	}
+	for i := range cfg.OpenAICompatibility {
+		provider := &cfg.OpenAICompatibility[i]
+		name := strings.ToLower(strings.TrimSpace(provider.Name))
+		if name == "" {
+			name = "openai-compatibility"
+		}
+		for j := range provider.APIKeyEntries {
+			entry := &provider.APIKeyEntries[j]
+			id, _ := idGen.Next("openai-compatibility:"+name, strings.TrimSpace(entry.APIKey), strings.TrimSpace(provider.BaseURL), strings.TrimSpace(entry.ProxyURL))
+			if id == authID {
+				entry.Disabled = disable
+				return true, nil
+			}
+		}
+	}
 
 	return false, nil
 }

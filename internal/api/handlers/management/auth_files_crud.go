@@ -179,6 +179,9 @@ func (h *Handler) DeleteAuthFile(c *gin.Context) {
 		return
 	}
 	if len(names) == 1 {
+		if h.deleteZAIAccount(c, names[0]) {
+			return
+		}
 		if _, status, errDelete := h.deleteAuthFileByName(ctx, names[0]); errDelete != nil {
 			c.JSON(status, gin.H{"error": errDelete.Error()})
 			return
