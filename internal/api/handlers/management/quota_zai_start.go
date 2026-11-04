@@ -82,7 +82,7 @@ func (h *Handler) loadZAIStartCredential(key string) (zaiStartCredential, error)
 	if len(credential.Device) == 64 {
 		if raw, decodeErr := hex.DecodeString(credential.Device); decodeErr == nil {
 			var device uuid.UUID
-			copy(device[:], raw[:16])
+			device = uuid.UUID(raw[:16])
 			device[6] = (device[6] & 0x0f) | 0x40
 			device[8] = (device[8] & 0x3f) | 0x80
 			credential.Device = device.String()

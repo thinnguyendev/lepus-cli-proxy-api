@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v7/internal/systemaccounts"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/systemaccounts"
 )
 
 type recoveryRepository struct {

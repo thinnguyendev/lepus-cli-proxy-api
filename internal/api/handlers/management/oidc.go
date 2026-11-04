@@ -5,7 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
+	"github.com/MoeForge/moego/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -20,25 +20,25 @@ import (
 )
 
 const (
-	oidcSessionCookie   = "cpa_mgmt_session"
-	oidcStateCookie     = "cpa_oidc_state"
-	oidcNonceCookie     = "cpa_oidc_nonce"
-	oidcVerifierCookie  = "cpa_oidc_verifier"
-	oidcSessionTTL      = 12 * time.Hour
-	oidcCookieTTL       = 10 * time.Minute
-	oidcSessionPrefix   = "cpaoidc1."
+	oidcSessionCookie  = "cpa_mgmt_session"
+	oidcStateCookie    = "cpa_oidc_state"
+	oidcNonceCookie    = "cpa_oidc_nonce"
+	oidcVerifierCookie = "cpa_oidc_verifier"
+	oidcSessionTTL     = 12 * time.Hour
+	oidcCookieTTL      = 10 * time.Minute
+	oidcSessionPrefix  = "cpaoidc1."
 )
 
 // ManagementOIDCConfig is the runtime OIDC settings for management SSO.
 type ManagementOIDCConfig struct {
-	Enabled      bool
-	IssuerURL    string
-	ClientID     string
-	ClientSecret string
-	RedirectURL  string
-	Scopes       string
+	Enabled       bool
+	IssuerURL     string
+	ClientID      string
+	ClientSecret  string
+	RedirectURL   string
+	Scopes        string
 	SessionSecret string
-	LoginLabel   string
+	LoginLabel    string
 }
 
 type oidcDiscovery struct {
@@ -50,12 +50,12 @@ type oidcDiscovery struct {
 }
 
 type oidcSessionClaims struct {
-	Sub     string `json:"sub"`
-	Email   string `json:"email,omitempty"`
-	Name    string `json:"name,omitempty"`
-	Exp     int64  `json:"exp"`
-	Iat     int64  `json:"iat"`
-	Issuer  string `json:"iss,omitempty"`
+	Sub    string `json:"sub"`
+	Email  string `json:"email,omitempty"`
+	Name   string `json:"name,omitempty"`
+	Exp    int64  `json:"exp"`
+	Iat    int64  `json:"iat"`
+	Issuer string `json:"iss,omitempty"`
 }
 
 var (

@@ -2,17 +2,17 @@ package management
 
 import (
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/MoeForge/moego/base64"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/router-for-me/CLIProxyAPI/v7/internal/config"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v7/sdk/cliproxy/auth"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
 type zaiAccountGroup struct {
@@ -124,8 +124,12 @@ func inheritZAIAccountDisabled(cfg *config.Config, key string, credential zaiSta
 	}
 }
 
-func (h *Handler) buildZAIAccountEntry(group zaiAccountGroup, number int) gin.H {
-	entry := h.buildAuthFileEntry(group.members[0])
+func (h *Handler) buildZAIAccountEntry(group zaiAccountGroup, number int, contexts ...authFileQuotaContext) gin.H {
+	quota := authFileQuotaContext{}
+	if len(contexts) > 0 {
+		quota = contexts[0]
+	}
+	entry := h.buildAuthFileEntry(group.members[0], quota)
 	if entry == nil {
 		return nil
 	}

@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/term"
-	"github.com/router-for-me/CLIProxyAPI/v7/internal/systemaccounts"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/systemaccounts"
 )
 
 const databaseURLEnv = "CPA_ACCOUNTS_DATABASE_URL"

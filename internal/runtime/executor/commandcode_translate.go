@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/google/uuid"
-	"github.com/tidwall/gjson"
 )
 
 type commandCodeGenerateRequest struct {
@@ -45,7 +45,7 @@ type commandCodeParams struct {
 }
 
 func openaiChatToCommandCode(model string, openaiPayload []byte) ([]byte, error) {
-	root := gjson.ParseBytes(openaiPayload)
+	root := ojson.ParseBytes(openaiPayload)
 	maxTokens := int(root.Get("max_tokens").Int())
 	if maxTokens <= 0 {
 		maxTokens = int(root.Get("max_output_tokens").Int())
@@ -183,17 +183,17 @@ func openaiChatToCommandCode(model string, openaiPayload []byte) ([]byte, error)
 	return payload, nil
 }
 
-func flattenOpenAIContent(content gjson.Result) string {
-	if !content.Exists() || content.Type == gjson.Null {
+func flattenOpenAIContent(content ojson.Result) string {
+	if !content.Exists() || content.Type == ojson.Null {
 		return ""
 	}
-	if content.Type == gjson.String {
+	if content.Type == ojson.String {
 		return content.String()
 	}
 	if content.IsArray() {
 		var parts []string
 		for _, p := range content.Array() {
-			if p.Type == gjson.String {
+			if p.Type == ojson.String {
 				parts = append(parts, p.String())
 				continue
 			}
@@ -206,14 +206,14 @@ func flattenOpenAIContent(content gjson.Result) string {
 	return content.String()
 }
 
-func openAIContentBlocks(content gjson.Result) []map[string]any {
-	if content.Type == gjson.String {
+func openAIContentBlocks(content ojson.Result) []map[string]any {
+	if content.Type == ojson.String {
 		return []map[string]any{{"type": "text", "text": content.String()}}
 	}
 	if content.IsArray() {
 		var blocks []map[string]any
 		for _, p := range content.Array() {
-			if p.Type == gjson.String {
+			if p.Type == ojson.String {
 				blocks = append(blocks, map[string]any{"type": "text", "text": p.String()})
 				continue
 			}
@@ -264,7 +264,7 @@ func commandCodeEventToOpenAIChunks(line []byte, state *commandCodeStreamState) 
 	if trimmed == "" || trimmed == "[DONE]" {
 		return nil
 	}
-	event := gjson.Parse(trimmed)
+	event := ojson.Parse(trimmed)
 	if !event.Exists() || event.Get("type").String() == "" {
 		return nil
 	}
@@ -297,7 +297,7 @@ func commandCodeEventToOpenAIChunks(line []byte, state *commandCodeStreamState) 
 		state.chunkIndex++
 		out = append(out, mustOpenAIChunk(state, delta, nil))
 	case "tool-input-start":
-		id := firstNonEmpty(event.Get("id").String(), event.Get("toolCallId").String())
+		id := commandCodeFirstNonEmpty(event.Get("id").String(), event.Get("toolCallId").String())
 		if id == "" {
 			id = fmt.Sprintf("call_%d", state.toolIndex)
 		}
@@ -324,7 +324,7 @@ func commandCodeEventToOpenAIChunks(line []byte, state *commandCodeStreamState) 
 		state.chunkIndex++
 		out = append(out, mustOpenAIChunk(state, delta, nil))
 	case "tool-input-delta":
-		id := firstNonEmpty(event.Get("id").String(), event.Get("toolCallId").String())
+		id := commandCodeFirstNonEmpty(event.Get("id").String(), event.Get("toolCallId").String())
 		idx, ok := state.toolByID[id]
 		if !ok {
 			return nil
@@ -413,7 +413,7 @@ func mapHas(m map[string]int, key string) bool {
 	return ok
 }
 
-func firstNonEmpty(values ...string) string {
+func commandCodeFirstNonEmpty(values ...string) string {
 	for _, v := range values {
 		if strings.TrimSpace(v) != "" {
 			return v
@@ -436,7 +436,7 @@ func mapCommandCodeFinish(reason string) string {
 	}
 }
 
-func openAIUsageFromCommandCode(usage gjson.Result) map[string]any {
+func openAIUsageFromCommandCode(usage ojson.Result) map[string]any {
 	in := usage.Get("inputTokens").Int()
 	out := usage.Get("outputTokens").Int()
 	total := usage.Get("totalTokens").Int()
