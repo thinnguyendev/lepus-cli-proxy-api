@@ -755,12 +755,12 @@ func TestShouldAttemptAntigravityCreditsFallback_GatesNonQuotaErrors(t *testing.
 			want: true,
 		},
 		{
-			name: "allow_google_insufficient_g1_credits_429",
+			name: "reject_google_insufficient_g1_credits_429",
 			err: issue7658StatusErr{
 				status: http.StatusTooManyRequests,
 				msg:    `{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"INSUFFICIENT_G1_CREDITS_BALANCE"}]}}`,
 			},
-			want: true,
+			want: false,
 		},
 		{
 			name: "allow_long_rate_limit_exceeded_429",
@@ -891,7 +891,7 @@ func TestAntigravityCreditsExecuteStream_FirstChunkTOSReturnsDirectError(t *test
 			manager, exec, authIDs := setupIssue7658CreditsManager(t, "ag-7658-fc-"+tc.name, model, 2, nil, 1, nil)
 			exec.streamFn = func(ctx context.Context, _ *Auth, _ cliproxyexecutor.Request, _ cliproxyexecutor.Options) (*cliproxyexecutor.StreamResult, error) {
 				if !AntigravityCreditsRequested(ctx) {
-					return nil, &Error{HTTPStatus: http.StatusTooManyRequests, Message: "quota exhausted"}
+					return nil, &Error{HTTPStatus: http.StatusServiceUnavailable, Message: "MODEL_CAPACITY_EXHAUSTED"}
 				}
 				ch := make(chan cliproxyexecutor.StreamChunk, 1)
 				ch <- cliproxyexecutor.StreamChunk{Err: tc.chunkErr}

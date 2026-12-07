@@ -370,8 +370,12 @@ func BuildAntigravityAuthWithTier(tokenResp *AntigravityTokenResponse, email, pr
 	if projectID != "" {
 		metadata["project_id"] = projectID
 	}
+	if scope := strings.TrimSpace(tokenResp.Scope); scope != "" {
+		metadata["scope"] = scope
+		metadata["aicode_scope_granted"] = antigravity.HasAICodeScope(scope)
+	}
 	paidTierID = strings.TrimSpace(paidTierID)
-	if paidTierID != "" {
+	if paidTierID != "" && !strings.EqualFold(paidTierID, "free-tier") {
 		metadata["paid_tier"] = paidTierID
 	}
 
@@ -455,7 +459,11 @@ func BuildAntigravityLoginAuth(token *antigravity.TokenResponse, email, subject 
 	record.Metadata["scope"] = token.Scope
 	record.Metadata["aicode_scope_granted"] = antigravity.HasAICodeScope(token.Scope)
 	// Empty values clear stale discovery metadata on re-login.
-	record.Metadata["paid_tier"] = project.PaidTier
+	if paidTier := strings.TrimSpace(project.PaidTier); strings.EqualFold(paidTier, "free-tier") {
+		record.Metadata["paid_tier"] = ""
+	} else {
+		record.Metadata["paid_tier"] = paidTier
+	}
 	record.Metadata["current_tier"] = project.CurrentTier
 	record.Metadata["region"] = project.Region
 	return record

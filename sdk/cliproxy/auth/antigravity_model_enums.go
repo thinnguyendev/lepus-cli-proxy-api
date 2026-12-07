@@ -40,7 +40,7 @@ const (
 	AntigravityAICodeFlagEnableInferenceTrafficMigration = "enable-inference-traffic-migration"
 	// AntigravityAICodeFlagSignOutMissingAICodeScope is the Mendel flag indicating legacy credentials missing auth/aicode scope require re-authentication.
 	AntigravityAICodeFlagSignOutMissingAICodeScope = "sign-out-missing-aicode-scope"
-	// AntigravityAICodeFlagUseAICodeMendel is the Mendel flag switching experiment config fetches to GET /v1alpha:fetchConfig.
+	// AntigravityAICodeFlagUseAICodeMendel is the upstream experiment-source selector, retained as metadata.
 	AntigravityAICodeFlagUseAICodeMendel = "use-aicode-mendel"
 	// AntigravityAICodeFlagUseFetchLicenses is the Mendel flag switching tier discovery to GET /v1alpha:fetchLicenses.
 	AntigravityAICodeFlagUseFetchLicenses = "use-aicode-fetch-licenses"
@@ -1018,7 +1018,11 @@ func antigravityPersistedCatalogRoute(auth *Auth, cfg *config.Config) (route, en
 		ua = authMetadataString(auth, "user_agent")
 	}
 	if ua == "" {
-		ua = misc.AntigravityUserAgent()
+		if cfg != nil {
+			ua = misc.AntigravityUserAgentForPlatform(cfg.Antigravity.UserAgentPlatform)
+		} else {
+			ua = misc.AntigravityUserAgent()
+		}
 	} else {
 		ua = misc.AntigravityRequestUserAgent(ua)
 	}
@@ -1912,9 +1916,9 @@ func SelectAntigravityModel(ctx context.Context, auth *Auth, upstreamModelID, le
 		canReadPersisted = false
 		if errClient == nil {
 			snapshot, errRead := readAntigravityModelEnumDoc(ctx, client, key)
-			canReadPersisted = errRead == nil && !snapshot.Exists()
-			if errRead == nil && antigravityModelEnumDocMatches(snapshot, scope, legacyScope, registration) {
-				matchedSnapshot = true
+			matchedSnapshot = errRead == nil && antigravityModelEnumDocMatches(snapshot, scope, legacyScope, registration)
+			canReadPersisted = errRead == nil && !matchedSnapshot
+			if matchedSnapshot {
 				var aicodeMeta AntigravityAICodeCatalogMetadata
 				if !suppressedBefore && (homeScope != "" || !isAntigravityAICodeMetadataSuppressedForAuth(auth)) {
 					aicodeMeta = parseAntigravityAICodeMetadataFromResult(snapshot)

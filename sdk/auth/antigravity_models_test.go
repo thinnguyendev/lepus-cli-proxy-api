@@ -762,6 +762,9 @@ func TestFetchAntigravityAvailableModels_OmitsEmptyProject(t *testing.T) {
 	}{
 		{name: "empty project id", projectID: "", wantBody: `{}`},
 		{name: "whitespace project id", projectID: "  \t\n ", wantBody: `{}`},
+		{name: "outside workspace project", projectID: "outside-of-project", wantBody: `{}`},
+		{name: "default workspace project", projectID: "Projects/default-cli-project", wantBody: `{}`},
+		{name: "local Sobi project", projectID: "  agy-sobi-project  ", wantBody: `{}`},
 		{name: "non-empty project id", projectID: "  aicode-consumers  ", wantBody: `{"project":"aicode-consumers"}`},
 	}
 	for _, tc := range cases {
@@ -968,6 +971,89 @@ func TestParseAntigravityModelDetailsField48AndThinkingLevelMax(t *testing.T) {
 	}
 }
 
+func TestParseAntigravityModelThinkingLevel100(t *testing.T) {
+	body := []byte(`{
+		"models": {
+			"gemini-4-neon-low": {
+				"model": "MODEL_PLACEHOLDER_M534",
+				"thinkingLevel": 1
+			},
+			"gemini-4-neon-medium": {
+				"model": "MODEL_PLACEHOLDER_M533",
+				"thinkingLevel": 2
+			},
+			"gemini-4-neon-high": {
+				"model": "MODEL_PLACEHOLDER_M532",
+				"thinkingLevel": 3
+			},
+			"gemini-4-neon-xhigh": {
+				"model": "MODEL_PLACEHOLDER_M535",
+				"displayName": "Gemini 4 Neon (XHigh)",
+				"maxTokens": 1048576,
+				"maxOutputTokens": 262144,
+				"supportsThinking": true,
+				"thinkingLevel": 100
+			},
+			"gemini-4-hydrogen-xhigh": {
+				"model": "MODEL_PLACEHOLDER_M528",
+				"thinkingLevel": 100
+			},
+			"gemini-4-hydrogen-tiered-xhigh": {
+				"model": "MODEL_PLACEHOLDER_M531",
+				"thinkingLevel": 100
+			},
+			"gemini-pro-orchestrator-neon": {
+				"model": "MODEL_PLACEHOLDER_M537",
+				"thinkingLevel": 100
+			},
+			"gemini-flash-worker-agy": {
+				"model": "MODEL_PLACEHOLDER_M669",
+				"thinking_level": 100
+			}
+		}
+	}`)
+
+	hints, ok := ParseAntigravityModelCapabilityHints(body)
+	if !ok {
+		t.Fatal("ParseAntigravityModelCapabilityHints() = false, want true")
+	}
+
+	for _, tc := range []struct {
+		id   string
+		want string
+	}{
+		{"gemini-4-neon-low", "low"},
+		{"gemini-4-neon-medium", "medium"},
+		{"gemini-4-neon-high", "high"},
+		{"gemini-4-neon-xhigh", "xhigh"},
+		{"gemini-4-hydrogen-xhigh", "xhigh"},
+		{"gemini-4-hydrogen-tiered-xhigh", "xhigh"},
+		{"gemini-pro-orchestrator-neon", "xhigh"},
+		{"gemini-flash-worker-agy", "xhigh"},
+	} {
+		if got := hints.ModelThinkingLevels[tc.id]; got != tc.want {
+			t.Fatalf("ModelThinkingLevels[%s] = %q, want %q", tc.id, got, tc.want)
+		}
+	}
+
+	for _, raw := range []any{int(100), int32(100), int64(100), float64(100)} {
+		if got := NormalizeAntigravityThinkingLevel(raw); got != "xhigh" {
+			t.Fatalf("NormalizeAntigravityThinkingLevel(%#v) = %q, want xhigh", raw, got)
+		}
+	}
+
+	serialized := BuildPersistedAntigravityCapabilityHints("proj-level-100", AntigravityModelBaseURLDaily, hints)
+	parsed, okParse := ParsePersistedAntigravityCapabilityHints(map[string]any{
+		AntigravityPersistedHintsMetaKey: serialized,
+	}, "proj-level-100", AntigravityModelBaseURLDaily)
+	if !okParse {
+		t.Fatal("ParsePersistedAntigravityCapabilityHints() = false, want true")
+	}
+	if got := parsed.ModelThinkingLevels["gemini-4-neon-xhigh"]; got != "xhigh" {
+		t.Fatalf("persisted ModelThinkingLevels[gemini-4-neon-xhigh] = %q, want xhigh", got)
+	}
+}
+
 func TestParseAntigravityModelCapabilityHints_TieredModelIDsAndDisabledFiltering(t *testing.T) {
 	t.Run("tieredModelIds camelCase and snake_case parse clone and persist round-trip", func(t *testing.T) {
 		for name, raw := range map[string]string{
@@ -1151,4 +1237,37 @@ func TestParseAntigravityModelCapabilityHints_TieredModelIDsAndDisabledFiltering
 			t.Fatalf("TieredModelIDs.Pro = %#v, want [gemini-4-carbon-high]", hints.TieredModelIDs.Pro)
 		}
 	})
+}
+
+func TestAICodeMendelPreservesIndependentFlags(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		specified, enabled bool
+	}{
+		{name: "absent"},
+		{name: "false", specified: true},
+		{name: "true", specified: true, enabled: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := &AICodeConfigResponse{BoolFlags: map[string]bool{
+				coreauth.AntigravityAICodeFlagUseJetskiEndpoint:      true,
+				coreauth.AntigravityAICodeFlagUseFetchLicenses:       true,
+				coreauth.AntigravityAICodeFlagDarkLaunchQuotaStatus:  true,
+				coreauth.AntigravityAICodeFlagShadowCallAICodeModels: false,
+				"optional-experiment":                                true,
+			}}
+			if tc.specified {
+				cfg.BoolFlags[coreauth.AntigravityAICodeFlagUseAICodeMendel] = tc.enabled
+			}
+			hints := MergeAICodeConfigIntoCapabilityHints(AntigravityModelCapabilityHints{}, cfg, nil, false)
+			if !hints.AICodeFlagsLoaded || len(hints.AICodeExperimentFlags) != len(cfg.BoolFlags) {
+				t.Fatalf("unexpected flags: %v", hints.AICodeExperimentFlags)
+			}
+			for name, want := range cfg.BoolFlags {
+				if got, ok := hints.AICodeExperimentFlags[name]; !ok || got != want {
+					t.Errorf("%s = (%v, %v), want (%v, true)", name, got, ok, want)
+				}
+			}
+		})
+	}
 }
