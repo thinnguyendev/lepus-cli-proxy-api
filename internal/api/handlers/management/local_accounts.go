@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/access/userkeys"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/systemaccounts"
+	sdkhandlers "github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -19,7 +21,7 @@ const localSessionCookie = "cpa_local_session"
 const localCSRFCookie = "cpa_local_csrf"
 
 func localIdentity(account systemaccounts.Account) gin.H {
-	return gin.H{"id": account.ID, "username": account.Username, "email": account.Email, "name": account.DisplayName, "role": account.Role, "disabled": account.Disabled, "must_change_password": account.MustChangePassword}
+	return gin.H{"id": account.ID, "username": account.Username, "email": account.Email, "name": account.DisplayName, "role": account.Role, "status": account.Status, "group": account.Group, "disabled": account.Disabled, "must_change_password": account.MustChangePassword}
 }
 
 func (h *Handler) LocalAuthEnabled() bool {
@@ -56,6 +58,8 @@ func (h *Handler) configureLocalAccounts(cfg *config.Config) {
 		}
 		h.localRepository, h.localAccounts = nil, nil
 		h.localInitFailed = true
+		userkeys.Register(nil)
+		sdkhandlers.SetAccessPolicyEnforcer(nil)
 		log.Error("local account authentication initialization failed")
 		return
 	}
@@ -68,6 +72,8 @@ func (h *Handler) configureLocalAccounts(cfg *config.Config) {
 	h.localRepository, h.localAccounts = nil, nil
 	h.localDatabaseEnv, h.localInitFailed = env, false
 	if !enabled {
+		userkeys.Register(nil)
+		sdkhandlers.SetAccessPolicyEnforcer(nil)
 		return
 	}
 	if h.initializeLocalSecurity() != nil {
@@ -90,10 +96,14 @@ func (h *Handler) configureLocalAccounts(cfg *config.Config) {
 			repo.Close()
 		}
 		h.localInitFailed = true
+		userkeys.Register(nil)
+		sdkhandlers.SetAccessPolicyEnforcer(nil)
 		log.Error("local account authentication initialization failed")
 		return
 	}
 	h.localRepository = repo
+	userkeys.Register(repo)
+	sdkhandlers.SetAccessPolicyEnforcer(systemaccounts.NewAccessEnforcer(repo))
 }
 
 func (h *Handler) LocalAuthInitializationError() error {
@@ -247,6 +257,9 @@ func (h *Handler) localEndpoint(fn func(*gin.Context, *systemaccounts.Service)) 
 }
 
 func (h *Handler) RegisterLocalAccountRoutes(engine *gin.Engine) {
+	engine.GET("/auth/google/status", h.GetGoogleAuthStatus)
+	engine.GET("/auth/google/login", h.StartGoogleLogin)
+	engine.GET("/auth/google/callback", h.GoogleCallback)
 	engine.GET("/auth/status", func(c *gin.Context) {
 		localAuthResponseSecurity(c)
 		if h.LocalAuthEnabled() {
@@ -265,6 +278,10 @@ func (h *Handler) RegisterLocalAccountRoutes(engine *gin.Engine) {
 		c.JSON(http.StatusOK, gin.H{"csrf_token": token})
 	}))
 	engine.POST("/auth/login", h.localEndpoint(func(c *gin.Context, svc *systemaccounts.Service) {
+		if h.googleOAuthConfig() != nil {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "password login disabled; use Google sign-in"})
+			return
+		}
 		var body struct {
 			Email    string `json:"email"`
 			Password string `json:"password"`
@@ -512,4 +529,193 @@ func (h *Handler) RegisterLocalAccountRoutes(engine *gin.Engine) {
 		}
 		c.Status(http.StatusNoContent)
 	}))
+	// Approval status and permission group management (admin only via group middleware).
+	users.POST("/:id/access", h.localEndpoint(func(c *gin.Context, svc *systemaccounts.Service) {
+		var body struct {
+			Status string `json:"status"`
+			Group  string `json:"group"`
+		}
+		if !localBindJSON(c, &body) {
+			return
+		}
+		status := systemaccounts.AccountStatus(strings.ToLower(strings.TrimSpace(body.Status)))
+		if status != systemaccounts.StatusPending && status != systemaccounts.StatusActive {
+			localError(c, systemaccounts.ErrInvalidInput)
+			return
+		}
+		if _, err := h.requireAdminAccount(c, svc); err != nil {
+			localError(c, err)
+			return
+		}
+		if h.localRepository == nil {
+			localError(c, errors.New("unavailable"))
+			return
+		}
+		if err := h.localRepository.SetAccountStatus(c.Request.Context(), c.Param("id"), status, body.Group); err != nil {
+			localError(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	}))
+	// Per-account proxy key inspection and revocation (admin only).
+	users.GET("/:id/keys", h.localEndpoint(func(c *gin.Context, svc *systemaccounts.Service) {
+		if _, err := h.requireAdminAccount(c, svc); err != nil {
+			localError(c, err)
+			return
+		}
+		if h.localRepository == nil {
+			localError(c, errors.New("unavailable"))
+			return
+		}
+		keys, err := h.localRepository.ListUserKeys(c.Request.Context(), c.Param("id"))
+		if err != nil {
+			localError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"keys": keys})
+	}))
+	users.DELETE("/:id/keys/:keyId", h.localEndpoint(func(c *gin.Context, svc *systemaccounts.Service) {
+		if _, err := h.requireAdminAccount(c, svc); err != nil {
+			localError(c, err)
+			return
+		}
+		if h.localRepository == nil {
+			localError(c, errors.New("unavailable"))
+			return
+		}
+		if err := h.localRepository.DeleteUserKey(c.Request.Context(), c.Param("id"), c.Param("keyId"), true); err != nil {
+			localError(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	}))
+	// Provider/model access policies for accounts or permission groups.
+	access := engine.Group("/v0/management/access")
+	access.Use(h.Middleware())
+	access.GET("/policies", h.localEndpoint(func(c *gin.Context, svc *systemaccounts.Service) {
+		if _, err := h.requireAdminAccount(c, svc); err != nil {
+			localError(c, err)
+			return
+		}
+		if h.localRepository == nil {
+			localError(c, errors.New("unavailable"))
+			return
+		}
+		policies, err := h.localRepository.ListAllAccessPolicies(c.Request.Context())
+		if err != nil {
+			localError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"policies": policies})
+	}))
+	access.PUT("/policies", h.localEndpoint(func(c *gin.Context, svc *systemaccounts.Service) {
+		var body struct {
+			SubjectType      string   `json:"subject_type"`
+			SubjectID        string   `json:"subject_id"`
+			AllowedProviders []string `json:"allowed_providers"`
+			AllowedModels    []string `json:"allowed_models"`
+		}
+		if !localBindJSON(c, &body) {
+			return
+		}
+		actor, err := h.requireAdminAccount(c, svc)
+		if err != nil {
+			localError(c, err)
+			return
+		}
+		if h.localRepository == nil {
+			localError(c, errors.New("unavailable"))
+			return
+		}
+		policy, err := h.localRepository.UpsertAccessPolicy(c.Request.Context(), body.SubjectType, body.SubjectID, body.AllowedProviders, body.AllowedModels, actor.ID)
+		if err != nil {
+			localError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"policy": policy})
+	}))
+	access.DELETE("/policies", h.localEndpoint(func(c *gin.Context, svc *systemaccounts.Service) {
+		if _, err := h.requireAdminAccount(c, svc); err != nil {
+			localError(c, err)
+			return
+		}
+		if h.localRepository == nil {
+			localError(c, errors.New("unavailable"))
+			return
+		}
+		if err := h.localRepository.DeleteAccessPolicy(c.Request.Context(), c.Query("subject_type"), c.Query("subject_id")); err != nil {
+			localError(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	}))
+	// Self-service proxy keys for the signed-in account (any active role).
+	engine.GET("/auth/keys", h.localEndpoint(func(c *gin.Context, svc *systemaccounts.Service) {
+		account, err := h.activeAccount(c, svc)
+		if err != nil {
+			localError(c, err)
+			return
+		}
+		keys, err := h.localRepository.ListUserKeys(c.Request.Context(), account.ID)
+		if err != nil {
+			localError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"keys": keys})
+	}))
+	engine.POST("/auth/keys", h.localEndpoint(func(c *gin.Context, svc *systemaccounts.Service) {
+		account, err := h.activeAccount(c, svc)
+		if err != nil {
+			localError(c, err)
+			return
+		}
+		var body struct {
+			Name string `json:"name"`
+		}
+		if !localBindJSON(c, &body) {
+			return
+		}
+		key, token, err := h.localRepository.CreateUserKey(c.Request.Context(), account.ID, body.Name, account.ID)
+		if err != nil {
+			localError(c, err)
+			return
+		}
+		c.JSON(http.StatusCreated, gin.H{"key": key, "token": token})
+	}))
+	engine.DELETE("/auth/keys/:id", h.localEndpoint(func(c *gin.Context, svc *systemaccounts.Service) {
+		account, err := h.activeAccount(c, svc)
+		if err != nil {
+			localError(c, err)
+			return
+		}
+		if err := h.localRepository.DeleteUserKey(c.Request.Context(), account.ID, c.Param("id"), account.Role == systemaccounts.RoleAdmin); err != nil {
+			localError(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	}))
+}
+
+// requireAdminAccount verifies the session belongs to an admin and returns it.
+func (h *Handler) requireAdminAccount(c *gin.Context, svc *systemaccounts.Service) (systemaccounts.Account, error) {
+	account, err := svc.Profile(c.Request.Context(), localToken(c))
+	if err != nil {
+		return systemaccounts.Account{}, err
+	}
+	if account.Role != systemaccounts.RoleAdmin {
+		return systemaccounts.Account{}, systemaccounts.ErrForbidden
+	}
+	return account, nil
+}
+
+// activeAccount returns the session account when it is approved and not disabled.
+func (h *Handler) activeAccount(c *gin.Context, svc *systemaccounts.Service) (systemaccounts.Account, error) {
+	account, err := svc.Profile(c.Request.Context(), localToken(c))
+	if err != nil {
+		return systemaccounts.Account{}, err
+	}
+	if account.Status != systemaccounts.StatusActive || account.Disabled {
+		return systemaccounts.Account{}, systemaccounts.ErrForbidden
+	}
+	return account, nil
 }

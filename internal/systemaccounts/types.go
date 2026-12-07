@@ -26,17 +26,62 @@ var (
 	ErrAlreadyBootstrapped    = errors.New("accounts already bootstrapped")
 )
 
+// AccountStatus controls whether an account may authenticate beyond the login screen.
+type AccountStatus string
+
+const (
+	StatusPending AccountStatus = "pending"
+	StatusActive  AccountStatus = "active"
+)
+
 // Account contains no password material and is safe to serialize.
 type Account struct {
-	ID                 string    `json:"id"`
-	Username           string    `json:"username"`
-	DisplayName        string    `json:"display_name"`
-	Email              string    `json:"email"`
-	Role               Role      `json:"role"`
-	Disabled           bool      `json:"disabled"`
-	MustChangePassword bool      `json:"must_change_password"`
-	CreatedAt          time.Time `json:"created_at"`
-	UpdatedAt          time.Time `json:"updated_at"`
+	ID                 string        `json:"id"`
+	Username           string        `json:"username"`
+	DisplayName        string        `json:"display_name"`
+	Email              string        `json:"email"`
+	Role               Role          `json:"role"`
+	Status             AccountStatus `json:"status"`
+	Group              string        `json:"group"`
+	SSOProvider        string        `json:"-"`
+	SSOSubject         string        `json:"-"`
+	Disabled           bool          `json:"disabled"`
+	MustChangePassword bool          `json:"must_change_password"`
+	CreatedAt          time.Time     `json:"created_at"`
+	UpdatedAt          time.Time     `json:"updated_at"`
+}
+
+// UserKey is a per-account proxy API key. Only the SHA-256 digest is persisted.
+type UserKey struct {
+	ID         string     `json:"id"`
+	AccountID  string     `json:"account_id"`
+	Name       string     `json:"name"`
+	KeyPrefix  string     `json:"key_prefix"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
+	Disabled   bool       `json:"disabled"`
+}
+
+// UserKeyCredential pairs a resolved key with its owning account state.
+type UserKeyCredential struct {
+	Key       UserKey
+	AccountID string
+	Group     string
+	Status    AccountStatus
+	Disabled  bool
+}
+
+// AccessPolicy whitelists providers/models for an account or a permission group.
+// Empty allowed lists mean unrestricted for that dimension.
+type AccessPolicy struct {
+	ID               string    `json:"id"`
+	SubjectType      string    `json:"subject_type"`
+	SubjectID        string    `json:"subject_id"`
+	AllowedProviders []string  `json:"allowed_providers"`
+	AllowedModels    []string  `json:"allowed_models"`
+	CreatedBy        string    `json:"created_by"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 type Credentials struct {
 	Account      Account

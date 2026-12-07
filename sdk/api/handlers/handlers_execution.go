@@ -51,7 +51,7 @@ func (h *BaseAPIHandler) executeWithAuthManager(ctx context.Context, handlerType
 }
 
 func (h *BaseAPIHandler) executeWithAuthManagerFormats(ctx context.Context, entryProtocol, exitProtocol, modelName string, rawJSON []byte, alt string, allowImageModel bool, execOptions modelExecutionOptions) ([]byte, http.Header, *interfaces.ErrorMessage) {
-	if errMsg := validateModelAccess(modelName, execOptions.ForcedProvider); errMsg != nil {
+	if errMsg := validateModelAccess(ctx, modelName, execOptions.ForcedProvider); errMsg != nil {
 		return nil, nil, errMsg
 	}
 	originalRequestedModel := modelName
@@ -62,7 +62,7 @@ func (h *BaseAPIHandler) executeWithAuthManagerFormats(ctx context.Context, entr
 	if !decisions && !h.isHomeLocalExecutorModel(modelName) {
 		routeDecision = h.applyModelRouter(ctx, entryProtocol, modelName, rawJSON, false, alt, execOptions)
 	}
-	if errMsg := validateModelAccess(routeDecision.Model, routeDecision.Provider); errMsg != nil {
+	if errMsg := validateModelAccess(ctx, routeDecision.Model, routeDecision.Provider); errMsg != nil {
 		return nil, nil, errMsg
 	}
 	responseProtocol := modelExecutionResponseProtocol(entryProtocol, exitProtocol)
@@ -169,7 +169,7 @@ func (h *BaseAPIHandler) ExecuteCountWithAuthManager(ctx context.Context, handle
 }
 
 func (h *BaseAPIHandler) executeCountWithAuthManager(ctx context.Context, handlerType, modelName string, rawJSON []byte, alt string, execOptions modelExecutionOptions) ([]byte, http.Header, *interfaces.ErrorMessage) {
-	if errMsg := validateModelAccess(modelName, execOptions.ForcedProvider); errMsg != nil {
+	if errMsg := validateModelAccess(ctx, modelName, execOptions.ForcedProvider); errMsg != nil {
 		return nil, nil, errMsg
 	}
 	originalRequestedModel := modelName
@@ -177,7 +177,7 @@ func (h *BaseAPIHandler) executeCountWithAuthManager(ctx context.Context, handle
 	if !h.isHomeLocalExecutorModel(modelName) {
 		routeDecision = h.applyModelRouter(ctx, handlerType, modelName, rawJSON, false, alt, execOptions)
 	}
-	if errMsg := validateModelAccess(routeDecision.Model, routeDecision.Provider); errMsg != nil {
+	if errMsg := validateModelAccess(ctx, routeDecision.Model, routeDecision.Provider); errMsg != nil {
 		return nil, nil, errMsg
 	}
 	if routeDecision.ExecutorPluginID != "" {

@@ -4,8 +4,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
-	"github.com/MoeForge/moego/base64"
 	"fmt"
+	"github.com/MoeForge/moego/base64"
 	"strconv"
 	"strings"
 

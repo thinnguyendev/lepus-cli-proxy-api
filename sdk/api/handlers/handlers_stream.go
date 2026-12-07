@@ -466,7 +466,7 @@ func (h *BaseAPIHandler) executeStreamWithAuthManager(ctx context.Context, handl
 }
 
 func (h *BaseAPIHandler) executeStreamWithAuthManagerFormats(ctx context.Context, entryProtocol, exitProtocol, modelName string, rawJSON []byte, alt string, allowImageModel bool, execOptions modelExecutionOptions) (<-chan []byte, http.Header, <-chan *interfaces.ErrorMessage) {
-	if errMsg := validateModelAccess(modelName, execOptions.ForcedProvider); errMsg != nil {
+	if errMsg := validateModelAccess(ctx, modelName, execOptions.ForcedProvider); errMsg != nil {
 		errs := make(chan *interfaces.ErrorMessage, 1)
 		errs <- errMsg
 		close(errs)
@@ -484,7 +484,7 @@ func (h *BaseAPIHandler) executeStreamWithAuthManagerFormats(ctx context.Context
 		}
 	}
 	responseProtocol := modelExecutionResponseProtocol(entryProtocol, exitProtocol)
-	if errMsg := validateModelAccess(routeDecision.Model, routeDecision.Provider); errMsg != nil {
+	if errMsg := validateModelAccess(ctx, routeDecision.Model, routeDecision.Provider); errMsg != nil {
 		errs := make(chan *interfaces.ErrorMessage, 1)
 		errs <- errMsg
 		close(errs)

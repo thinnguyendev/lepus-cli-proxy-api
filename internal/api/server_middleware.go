@@ -521,6 +521,10 @@ func accessAuthMiddleware(manager *sdkaccess.Manager, realtimeError bool) gin.Ha
 				c.Set("accessProvider", result.Provider)
 				if len(result.Metadata) > 0 {
 					c.Set("accessMetadata", result.Metadata)
+					if accountID := strings.TrimSpace(result.Metadata["account_id"]); accountID != "" {
+						reqCtxAccount := handlers.WithAccessAccountID(c.Request.Context(), accountID)
+						c.Request = c.Request.WithContext(reqCtxAccount)
+					}
 				}
 				reqCtx := coreusage.WithAPIKey(c.Request.Context(), result.Principal)
 				reqCtx = coreusage.WithAccessProvider(reqCtx, result.Provider)

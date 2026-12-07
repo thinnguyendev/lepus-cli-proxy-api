@@ -2,8 +2,8 @@ package management
 
 import (
 	"context"
-	"github.com/MoeForge/moego/base64"
 	"encoding/json"
+	"github.com/MoeForge/moego/base64"
 	"net/http/httptest"
 	"os"
 	"path/filepath"

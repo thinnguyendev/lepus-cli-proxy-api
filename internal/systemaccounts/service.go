@@ -217,6 +217,146 @@ func (s *Service) LoginWithMetadata(ctx context.Context, email, password string,
 	}
 	return result, nil
 }
+
+// LoginOAuth authenticates or provisions an account from an external SSO identity.
+// The first provisioned account becomes the administrator; later sign-ups stay
+// pending until an administrator approves them. Pending accounts still receive a
+// session so the client can render the approval notice.
+func (s *Service) LoginOAuth(ctx context.Context, provider, subject, email, displayName string, metadata SessionMetadata) (LoginResult, error) {
+	if len(metadata.UserAgent) > 512 || len(metadata.IP) > 64 || strings.ContainsAny(metadata.UserAgent+metadata.IP, "\x00\r\n") {
+		return LoginResult{}, ErrInvalidInput
+	}
+	normalized, normalizeErr := NormalizeEmail(email)
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	subject = strings.TrimSpace(subject)
+	if normalizeErr != nil || provider == "" || len(provider) > 40 || subject == "" || len(subject) > 255 {
+		return LoginResult{}, ErrInvalidInput
+	}
+	var result LoginResult
+	rejected := false
+	err := s.repo.Transaction(ctx, func(tx Transaction) error {
+		accounts, err := tx.Accounts(ctx)
+		if err != nil {
+			return err
+		}
+		var account Credentials
+		found := false
+		for _, candidate := range accounts {
+			if candidate.SSOProvider == provider && candidate.SSOSubject == subject {
+				account, err = tx.AccountByID(ctx, candidate.ID)
+				if err != nil {
+					return err
+				}
+				found = true
+				break
+			}
+		}
+		if !found {
+			account, err = accountByEmail(ctx, tx, normalized)
+			if err != nil && err != ErrNotFound {
+				return err
+			}
+			found = err == nil
+		}
+		if found {
+			if account.Account.Disabled {
+				rejected = true
+				return s.audit(ctx, tx, "", account.Account.ID, "login.failed")
+			}
+			if account.Account.SSOProvider == "" {
+				account.Account.SSOProvider = provider
+				account.Account.SSOSubject = subject
+				account.Account.UpdatedAt = s.now().UTC()
+				if err := tx.SaveAccount(ctx, account); err != nil {
+					return err
+				}
+			}
+		} else {
+			role := RoleUser
+			status := StatusPending
+			adminExists := false
+			for _, candidate := range accounts {
+				if candidate.Role == RoleAdmin && candidate.Status == StatusActive && !candidate.Disabled {
+					adminExists = true
+					break
+				}
+			}
+			if !adminExists {
+				role, status = RoleAdmin, StatusActive
+			}
+			username, errUser := ssoUsername(normalized)
+			if errUser != nil {
+				return errUser
+			}
+			password, errPass := HashPassword(uuid.NewString() + uuid.NewString())
+			if errPass != nil {
+				return errPass
+			}
+			now := s.now().UTC()
+			account = Credentials{Account: Account{
+				ID: uuid.NewString(), Username: username, DisplayName: displayName,
+				Email: normalized, Role: role, Status: status, Group: "",
+				SSOProvider: provider, SSOSubject: subject,
+				CreatedAt: now, UpdatedAt: now,
+			}, PasswordHash: password}
+			if err := tx.InsertAccount(ctx, account); err != nil {
+				return err
+			}
+			if err := s.audit(ctx, tx, account.Account.ID, account.Account.ID, "account.sso_created"); err != nil {
+				return err
+			}
+		}
+		token, hashBytes, err := newToken()
+		if err != nil {
+			return err
+		}
+		now := s.now().UTC()
+		session := Session{ID: uuid.NewString(), Hash: hashBytes, AccountID: account.Account.ID, CreatedAt: now, ExpiresAt: now.Add(s.ttl), LastSeenAt: now, IdleExpiresAt: now.Add(s.idleTTL), UserAgent: metadata.UserAgent, IP: metadata.IP}
+		if s.persistent {
+			session.ExpiresAt, session.IdleExpiresAt = persistentSessionExpiry(), persistentSessionExpiry()
+		}
+		if session.IdleExpiresAt.After(session.ExpiresAt) {
+			session.IdleExpiresAt = session.ExpiresAt
+		}
+		if err := tx.InsertSession(ctx, session); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, tx, account.Account.ID, account.Account.ID, "login.succeeded"); err != nil {
+			return err
+		}
+		result = LoginResult{Account: account.Account, Token: token, ExpiresAt: session.ExpiresAt}
+		return nil
+	})
+	if err != nil {
+		return LoginResult{}, err
+	}
+	if rejected {
+		return LoginResult{}, ErrInvalidCredentials
+	}
+	return result, nil
+}
+
+// ssoUsername derives a schema-compliant username from an email address.
+func ssoUsername(email string) (string, error) {
+	local := strings.SplitN(email, "@", 2)[0]
+	var b strings.Builder
+	for _, r := range strings.ToLower(local) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			b.WriteRune(r)
+		} else {
+			b.WriteRune('-')
+		}
+	}
+	name := strings.Trim(b.String(), "-_.")
+	if len(name) < 3 {
+		name = "user-" + strings.ReplaceAll(uuid.NewString()[:8], "-", "")
+	}
+	if len(name) > 48 {
+		name = name[:48]
+	}
+	return normalizeUsername(name)
+}
+
 func (s *Service) authenticate(ctx context.Context, tx Transaction, token string, allowForced, admin bool) (Credentials, error) {
 	hash, err := tokenHash(token)
 	if err != nil {

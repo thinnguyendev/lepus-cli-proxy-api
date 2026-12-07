@@ -26,6 +26,9 @@ var migrationSQL string
 //go:embed migration_v2.sql
 var migrationV2SQL string
 
+//go:embed migration_v3.sql
+var migrationV3SQL string
+
 // A transaction-scoped lock serializes security decisions across processes.
 const accountLock int64 = 0x53595341434354
 
@@ -71,7 +74,7 @@ func (r *PostgresRepository) Migrate(ctx context.Context) error {
 		if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS system_account_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
 			return err
 		}
-		for i, migration := range []string{migrationSQL, migrationV2SQL} {
+		for i, migration := range []string{migrationSQL, migrationV2SQL, migrationV3SQL} {
 			version := i + 1
 			var applied bool
 			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM system_account_migrations WHERE version=$1)`, version).Scan(&applied); err != nil {
@@ -155,11 +158,11 @@ func mapDatabaseError(err error) error {
 
 type postgresTransaction struct{ tx pgx.Tx }
 
-const accountColumns = `id::text,username,display_name,email,role,disabled,must_change_password,created_at,updated_at,password_hash`
+const accountColumns = `id::text,username,display_name,email,role,status,group_name,disabled,must_change_password,created_at,updated_at,password_hash`
 
 func scanAccount(row pgx.Row) (Credentials, error) {
 	var c Credentials
-	err := row.Scan(&c.Account.ID, &c.Account.Username, &c.Account.DisplayName, &c.Account.Email, &c.Account.Role, &c.Account.Disabled, &c.Account.MustChangePassword, &c.Account.CreatedAt, &c.Account.UpdatedAt, &c.PasswordHash)
+	err := row.Scan(&c.Account.ID, &c.Account.Username, &c.Account.DisplayName, &c.Account.Email, &c.Account.Role, &c.Account.Status, &c.Account.Group, &c.Account.Disabled, &c.Account.MustChangePassword, &c.Account.CreatedAt, &c.Account.UpdatedAt, &c.PasswordHash)
 	return c, mapDatabaseError(err)
 }
 func validID(id string) bool { _, err := uuid.Parse(id); return err == nil }
@@ -190,14 +193,18 @@ func (t *postgresTransaction) Accounts(ctx context.Context) ([]Account, error) {
 }
 func accountArgs(c Credentials) []any {
 	a := c.Account
-	return []any{a.ID, a.Username, a.DisplayName, a.Email, a.Role, a.Disabled, a.MustChangePassword, a.CreatedAt, a.UpdatedAt, c.PasswordHash}
+	status := a.Status
+	if status == "" {
+		status = StatusActive
+	}
+	return []any{a.ID, a.Username, a.DisplayName, a.Email, a.Role, status, a.Group, a.SSOProvider, a.SSOSubject, a.Disabled, a.MustChangePassword, a.CreatedAt, a.UpdatedAt, c.PasswordHash}
 }
 func (t *postgresTransaction) InsertAccount(ctx context.Context, c Credentials) error {
-	_, err := t.tx.Exec(ctx, `INSERT INTO system_accounts(id,username,display_name,email,role,disabled,must_change_password,created_at,updated_at,password_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, accountArgs(c)...)
+	_, err := t.tx.Exec(ctx, `INSERT INTO system_accounts(id,username,display_name,email,role,status,group_name,sso_provider,sso_subject,disabled,must_change_password,created_at,updated_at,password_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, accountArgs(c)...)
 	return mapDatabaseError(err)
 }
 func (t *postgresTransaction) SaveAccount(ctx context.Context, c Credentials) error {
-	tag, err := t.tx.Exec(ctx, `UPDATE system_accounts SET username=$2,display_name=$3,email=$4,role=$5,disabled=$6,must_change_password=$7,created_at=$8,updated_at=$9,password_hash=$10 WHERE id=$1`, accountArgs(c)...)
+	tag, err := t.tx.Exec(ctx, `UPDATE system_accounts SET username=$2,display_name=$3,email=$4,role=$5,status=$6,group_name=$7,sso_provider=$8,sso_subject=$9,disabled=$10,must_change_password=$11,created_at=$12,updated_at=$13,password_hash=$14 WHERE id=$1`, accountArgs(c)...)
 	if err != nil {
 		return mapDatabaseError(err)
 	}

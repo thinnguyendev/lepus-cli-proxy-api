@@ -101,7 +101,7 @@ func excludeExecutionProvider(providers []string, excluded string) []string {
 }
 
 func (h *BaseAPIHandler) getRequestDetails(modelName string) (providers []string, normalizedModel string, err *interfaces.ErrorMessage) {
-	return h.getRequestDetailsWithOptions(modelName, false, false)
+	return h.getRequestDetailsWithOptions(context.Background(), modelName, false, false)
 }
 
 func (h *BaseAPIHandler) validateDecisionsModel(model string) *interfaces.ErrorMessage {
@@ -208,10 +208,14 @@ func (h *BaseAPIHandler) providersForExecution(modelName, originalRequestedModel
 		}
 		return []string{routeDecision.Provider}, normalizedModel, nil
 	}
-	providers, model, errMsg := h.getRequestDetailsWithOptions(modelName, allowImageModel, execOptions.AllowSpeechModel)
+	requestCtx := context.Background()
+	if len(requestContexts) > 0 && requestContexts[0] != nil {
+		requestCtx = requestContexts[0]
+	}
+	providers, model, errMsg := h.getRequestDetailsWithOptions(requestCtx, modelName, allowImageModel, execOptions.AllowSpeechModel)
 	if len(requestContexts) > 0 && h != nil && h.AuthManager != nil && errMsg != nil && errMsg.StatusCode == http.StatusBadRequest && len(RegisteredModelProviders(modelName, thinking.ParseSuffix(modelName).ModelName)) == 0 {
 		h.AuthManager.EnsureLazyAntigravityCatalog(requestContexts[0], modelName)
-		return h.getRequestDetailsWithOptions(modelName, allowImageModel, execOptions.AllowSpeechModel)
+		return h.getRequestDetailsWithOptions(requestCtx, modelName, allowImageModel, execOptions.AllowSpeechModel)
 	}
 	return providers, model, errMsg
 }
@@ -236,8 +240,8 @@ func (h *BaseAPIHandler) ResolveRequestedModelName(modelName string) string {
 	return resolvedBase
 }
 
-func (h *BaseAPIHandler) getRequestDetailsWithOptions(modelName string, allowImageModel, allowSpeechModel bool) (providers []string, normalizedModel string, err *interfaces.ErrorMessage) {
-	if errMsg := validateModelAccess(modelName, ""); errMsg != nil {
+func (h *BaseAPIHandler) getRequestDetailsWithOptions(ctx context.Context, modelName string, allowImageModel, allowSpeechModel bool) (providers []string, normalizedModel string, err *interfaces.ErrorMessage) {
+	if errMsg := validateModelAccess(ctx, modelName, ""); errMsg != nil {
 		return nil, "", errMsg
 	}
 	resolvedModelName := h.ResolveRequestedModelName(modelName)
@@ -257,6 +261,7 @@ func (h *BaseAPIHandler) getRequestDetailsWithOptions(modelName string, allowIma
 	}
 
 	providers = RegisteredModelProviders(resolvedModelName, baseModel)
+	providers = accountPolicyProviders(ctx, providers)
 
 	if len(providers) == 0 {
 		// The client asked for a model this proxy cannot route. Report it as a request
@@ -282,10 +287,13 @@ func (h *BaseAPIHandler) getRequestDetailsWithOptions(modelName string, allowIma
 	return providers, resolvedModelName, nil
 }
 
-func validateModelAccess(model, provider string) *interfaces.ErrorMessage {
+func validateModelAccess(ctx context.Context, model, provider string) *interfaces.ErrorMessage {
 	r := registry.GetGlobalRegistry()
 	if !r.AccessAllowed(provider, model) || r.ModelAccessDisabled(thinking.ParseSuffix(model).ModelName) {
 		return &interfaces.ErrorMessage{StatusCode: http.StatusForbidden, Error: errors.New(`{"error":{"message":"model or provider is disabled by administrator","type":"permission_error","code":"model_disabled","param":"model"}}`)}
+	}
+	if !accountPolicyAllows(ctx, model, provider) {
+		return &interfaces.ErrorMessage{StatusCode: http.StatusForbidden, Error: errors.New(`{"error":{"message":"model or provider is not allowed for this account","type":"permission_error","code":"account_policy_denied","param":"model"}}`)}
 	}
 	return nil
 }
