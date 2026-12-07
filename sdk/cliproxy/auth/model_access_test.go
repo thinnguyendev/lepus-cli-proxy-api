@@ -31,7 +31,7 @@ func TestModelAccessBlocksAllExecutionModes(t *testing.T) {
 	if err := m.checkModelAccess("allowed", []string{"enabled", "blocked"}); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err := applyRequestAfterAuthInterceptor(context.Background(), nil, "enabled", executor.Request{Model: "denied"}, executor.Options{}, "alias")
+	_, _, err := prepareRequestAfterAuth(context.Background(), nil, nil, "enabled", executor.Request{Model: "denied"}, executor.Options{}, "alias")
 	if err == nil {
 		t.Fatal("translated upstream model bypassed access control")
 	}
