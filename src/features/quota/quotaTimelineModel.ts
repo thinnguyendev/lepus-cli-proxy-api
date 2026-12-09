@@ -1,3 +1,4 @@
+import type { ZaiQuotaState } from './providers/zai/data';
 /**
  * Quota windows timeline: lane derivation and window projection.
  *
@@ -500,6 +501,32 @@ export function buildTimelineLane(input: TimelineLaneInput): TimelineLane {
       limits: buckets
         .map((bucket) => ({ label: bucket.label ?? '', remaining: remainingOf(bucket) }))
         .filter((limit): limit is TimelineLimit => limit.remaining !== null),
+    };
+  }
+
+  if (provider === 'zai') {
+    const buckets = (quota as ZaiQuotaState).start?.buckets ?? [];
+    const rows = buckets
+      .filter((b) => b.period === 'daily' && b.resetAt !== null && b.periodStart !== null)
+      .map((b) => ({
+        label: b.name,
+        resetAtMs: b.resetAt,
+        periodHours: ((b.resetAt as number) - (b.periodStart as number) + 1000) / HOUR_MS,
+        remaining:
+          b.total !== null && b.total > 0 && (b.available ?? b.remaining) !== null
+            ? clampPercent((((b.available ?? b.remaining) as number) / b.total) * 100)
+            : null,
+      }));
+    const chosen = pickLaneWindow(rows, maxPeriodHours);
+    if (!chosen) return empty;
+    return {
+      ...empty,
+      anchorMs: chosen.resetAtMs,
+      periodHours: chosen.periodHours,
+      remaining: chosen.remaining,
+      limits: rows
+        .filter((r) => r.remaining !== null)
+        .map((r) => ({ label: r.label, remaining: r.remaining as number })),
     };
   }
 

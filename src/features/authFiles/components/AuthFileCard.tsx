@@ -81,9 +81,10 @@ export function AuthFileCard(props: AuthFileCardProps) {
   } = props;
 
   const isRuntimeOnly = isRuntimeOnlyAuthFile(file);
+  const isZaiConfig = file.configBacked === true && file.type === 'zai';
   const providerKey = normalizeProviderKey(String(file.type ?? file.provider ?? 'unknown'));
   const isAistudio = providerKey === 'aistudio';
-  const showModelsButton = !isRuntimeOnly || isAistudio;
+  const showModelsButton = !isRuntimeOnly || isAistudio || isZaiConfig;
   const showManualRefreshButton = !isRuntimeOnly && supportsAuthFileManualRefresh(providerKey);
   const isManualRefreshing = manualRefreshing[file.name] === true;
   const typeLabel = getTypeLabel(t, providerKey);
@@ -96,7 +97,7 @@ export function AuthFileCard(props: AuthFileCardProps) {
   const failureCount = file.failureCount ?? 0;
   const authIndexKey = typeof file.authIndex === 'string' ? file.authIndex : null;
   const statusData =
-    (authIndexKey && statusBarCache.get(authIndexKey)) ||
+    (!file.accountGroup && authIndexKey && statusBarCache.get(authIndexKey)) ||
     statusBarDataFromRecentRequests(file.recentRequests ?? []);
 
   const rawStatusMessage = getAuthFileStatusMessage(file);
@@ -153,10 +154,27 @@ export function AuthFileCard(props: AuthFileCardProps) {
             {identity.primary}
           </span>
         </h3>
-        {isRuntimeOnly && (
+        {isRuntimeOnly && !isZaiConfig && (
           <span className={styles.runtimeLabel}>{t('auth_files.type_virtual')}</span>
         )}
       </header>
+      {isZaiConfig && (
+        <div className={styles.planBadges}>
+          {(
+            file.plans ?? [
+              { type: file.plan === 'start' ? 'start' : 'coding', enabled: !file.disabled },
+            ]
+          ).map((plan) => (
+            <span
+              key={plan.type}
+              className={plan.enabled ? styles.planEnabled : styles.planDisabled}
+            >
+              {t(`accountRouting.plan_${plan.type}`)}
+              {!plan.enabled && <span> · {t('accountRouting.plan_off')}</span>}
+            </span>
+          ))}
+        </div>
+      )}
 
       {identity.secondary && (
         <p className={styles.fileName} title={identity.fullName}>
@@ -299,12 +317,28 @@ export function AuthFileCard(props: AuthFileCardProps) {
               </Button>
             </div>
           )}
+          {isZaiConfig && file.accountGroup && (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => onDelete(file.name)}
+              title={t('auth_files.delete_zai_account_title')}
+              disabled={
+                disableControls || deleting === file.name || statusUpdating[file.name] === true
+              }
+            >
+              {deleting === file.name ? <LoadingSpinner size={14} /> : <IconTrash2 size={15} />}
+              {t('auth_files.delete_zai_account_title')}
+            </Button>
+          )}
         </div>
-        {!isRuntimeOnly && (
+        {(!isRuntimeOnly || isZaiConfig) && (
           <div className={styles.toggleWrap}>
             <span className={styles.toggleLabel}>{t('auth_files.status_toggle_label')}</span>
             <ToggleSwitch
-              ariaLabel={t('auth_files.card_toggle', { name: file.name })}
+              ariaLabel={t('auth_files.card_toggle', {
+                name: isZaiConfig ? identity.primary : file.name,
+              })}
               checked={!file.disabled}
               disabled={disableControls || statusUpdating[file.name] === true || isManualRefreshing}
               onChange={(value) => onToggleStatus(file, value)}

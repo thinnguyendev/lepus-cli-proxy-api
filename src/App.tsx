@@ -1,4 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useAuthStore } from '@/stores';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Outlet, RouterProvider, createHashRouter } from 'react-router-dom';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotificationContainer } from '@/components/common/NotificationContainer';
@@ -8,6 +10,14 @@ import { ProtectedRoute } from '@/router/ProtectedRoute';
 import { useLanguageStore, useThemeStore } from '@/stores';
 
 function RootShell() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    void useAuthStore
+      .getState()
+      .restoreSession()
+      .finally(() => setReady(true));
+  }, []);
+  if (!ready) return <LoadingSpinner />;
   return (
     <>
       <NotificationContainer />

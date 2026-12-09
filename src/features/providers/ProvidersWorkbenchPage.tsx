@@ -426,6 +426,7 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
 
       {errorBanner}
 
+
       <div className={`${styles.layout} ${fixedBrand ? styles.layoutSingle : ''}`.trim()}>
         {!fixedBrand ? (
           <ProviderCategoryList

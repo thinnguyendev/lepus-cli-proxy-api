@@ -16,7 +16,16 @@ import {
 import { computeApiUrl } from '@/utils/connection';
 import { parseApiErrorResponse } from './apiError';
 
+import { getCsrfToken, resetCsrfToken } from './localAuth';
+
 class ApiClient {
+  private cookieAuth = false;
+
+  setCookieAuth(enabled: boolean): void {
+    this.cookieAuth = enabled;
+    if (enabled) this.managementKey = '';
+  }
+
   private instance: AxiosInstance;
   private apiBase: string = '';
   private managementKey: string = '';
@@ -103,12 +112,17 @@ class ApiClient {
   private setupInterceptors(): void {
     // 请求拦截器
     this.instance.interceptors.request.use(
-      (config) => {
-        // 设置 baseURL
-        config.baseURL = this.apiBase;
+      async (config) => {
+        config.baseURL = this.cookieAuth ? computeApiUrl(window.location.origin) : this.apiBase;
+        if (this.cookieAuth) {
+          config.withCredentials = true;
+          config.headers.delete('Authorization');
+          if (!['get', 'head', 'options'].includes(config.method || 'get')) {
+            config.headers.set('X-CSRF-Token', await getCsrfToken());
+          }
+        }
 
-        // 添加认证头
-        if (this.managementKey) {
+        if (!this.cookieAuth && this.managementKey) {
           config.headers.Authorization = `Bearer ${this.managementKey}`;
         }
 
@@ -145,7 +159,22 @@ class ApiClient {
 
         return response;
       },
-      (error) => Promise.reject(this.handleError(error))
+      (error: unknown) => {
+        if (this.cookieAuth && axios.isAxiosError(error)) {
+          const config = error.config as
+            (AxiosRequestConfig & { csrfRetried?: boolean }) | undefined;
+          if (
+            config &&
+            !config.csrfRetried &&
+            error.response?.status === 403 &&
+            error.response.data?.error === 'invalid request origin or CSRF token'
+          ) {
+            resetCsrfToken();
+            return this.instance.request({ ...config, csrfRetried: true } as AxiosRequestConfig);
+          }
+        }
+        return Promise.reject(this.handleError(error));
+      }
     );
   }
 

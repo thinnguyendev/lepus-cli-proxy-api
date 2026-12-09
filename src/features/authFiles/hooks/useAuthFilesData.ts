@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { authFilesApi } from '@/services/api';
+import { deriveAuthFileIdentity } from '@/features/authFiles/identity';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import { useNotificationStore } from '@/stores';
 import type { AuthFileItem } from '@/types';
@@ -147,28 +148,31 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
     setSelectedFiles(new Set());
   }, []);
 
-  const applyDeletedFiles = useCallback((names: string[]) => {
-    const deletedNames = Array.from(new Set(names.map((name) => name.trim()).filter(Boolean)));
-    if (deletedNames.length === 0) return;
+  const applyDeletedFiles = useCallback(
+    (names: string[]) => {
+      const deletedNames = Array.from(new Set(names.map((name) => name.trim()).filter(Boolean)));
+      if (deletedNames.length === 0) return;
 
-    invalidateInFlightLoads();
-    onFilesMutatedRef.current?.(deletedNames);
-    const deletedSet = new Set(deletedNames);
-    setFiles((prev) => prev.filter((file) => !deletedSet.has(file.name)));
-    setSelectedFiles((prev) => {
-      if (prev.size === 0) return prev;
-      let changed = false;
-      const next = new Set<string>();
-      prev.forEach((name) => {
-        if (deletedSet.has(name)) {
-          changed = true;
-        } else {
-          next.add(name);
-        }
+      invalidateInFlightLoads();
+      onFilesMutatedRef.current?.(deletedNames);
+      const deletedSet = new Set(deletedNames);
+      setFiles((prev) => prev.filter((file) => !deletedSet.has(file.name)));
+      setSelectedFiles((prev) => {
+        if (prev.size === 0) return prev;
+        let changed = false;
+        const next = new Set<string>();
+        prev.forEach((name) => {
+          if (deletedSet.has(name)) {
+            changed = true;
+          } else {
+            next.add(name);
+          }
+        });
+        return changed ? next : prev;
       });
-      return changed ? next : prev;
-    });
-  }, [invalidateInFlightLoads]);
+    },
+    [invalidateInFlightLoads]
+  );
 
   useEffect(() => {
     if (selectedFiles.size === 0) return;
@@ -299,9 +303,18 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
 
   const handleDelete = useCallback(
     (name: string) => {
+      const account = files.find(
+        (file) => file.name === name && file.accountGroup && file.type === 'zai'
+      );
       showConfirmation({
-        title: t('auth_files.delete_title', { defaultValue: 'Delete File' }),
-        message: `${t('auth_files.delete_confirm')} "${name}" ?`,
+        title: account
+          ? t('auth_files.delete_zai_account_title')
+          : t('auth_files.delete_title', { defaultValue: 'Delete File' }),
+        message: account
+          ? t('auth_files.delete_zai_account_confirm', {
+              name: deriveAuthFileIdentity(account).primary,
+            })
+          : `${t('auth_files.delete_confirm')} "${name}" ?`,
         variant: 'danger',
         confirmText: t('common.confirm'),
         onConfirm: async () => {
@@ -311,6 +324,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
             showNotification(t('auth_files.delete_success'), 'success');
             applyDeletedFiles(result.files.length > 0 ? result.files : [name]);
             if (result.deleted > 0) notifyAuthFilesChanged();
+            if (account) await loadFiles({ background: true });
           } catch (err: unknown) {
             const errorMessage = err instanceof Error ? err.message : '';
             showNotification(`${t('notification.delete_failed')}: ${errorMessage}`, 'error');
@@ -320,7 +334,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         },
       });
     },
-    [applyDeletedFiles, showConfirmation, showNotification, t]
+    [files, loadFiles, applyDeletedFiles, showConfirmation, showNotification, t]
   );
 
   const handleDeleteAll = useCallback(
@@ -468,7 +482,15 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         },
       });
     },
-    [applyDeletedFiles, deselectAll, files, invalidateInFlightLoads, showConfirmation, showNotification, t]
+    [
+      applyDeletedFiles,
+      deselectAll,
+      files,
+      invalidateInFlightLoads,
+      showConfirmation,
+      showNotification,
+      t,
+    ]
   );
 
   const handleDownload = useCallback(
@@ -528,27 +550,36 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
       const name = item.name;
       const nextDisabled = !enabled;
       const previousDisabled = item.disabled === true;
+      const displayName = item.accountGroup ? deriveAuthFileIdentity(item).primary : name;
+      const previousPlans = item.plans;
+      const withStatus = (file: AuthFileItem, disabled: boolean): AuthFileItem => ({
+        ...file,
+        disabled,
+        ...(file.accountGroup
+          ? { plans: file.plans?.map((plan) => ({ ...plan, enabled: !disabled })) }
+          : {}),
+      });
 
       setStatusUpdating((prev) => ({ ...prev, [name]: true }));
       invalidateInFlightLoads();
-      setFiles((prev) => prev.map((f) => (f.name === name ? { ...f, disabled: nextDisabled } : f)));
+      setFiles((prev) => prev.map((f) => (f.name === name ? withStatus(f, nextDisabled) : f)));
 
       try {
         const res = await authFilesApi.setStatus(name, nextDisabled);
         invalidateInFlightLoads();
-        setFiles((prev) =>
-          prev.map((f) => (f.name === name ? { ...f, disabled: res.disabled } : f))
-        );
+        setFiles((prev) => prev.map((f) => (f.name === name ? withStatus(f, res.disabled) : f)));
         showNotification(
           enabled
-            ? t('auth_files.status_enabled_success', { name })
-            : t('auth_files.status_disabled_success', { name }),
+            ? t('auth_files.status_enabled_success', { name: displayName })
+            : t('auth_files.status_disabled_success', { name: displayName }),
           'success'
         );
       } catch (err: unknown) {
         const errorMessage = err instanceof Error ? err.message : '';
         setFiles((prev) =>
-          prev.map((f) => (f.name === name ? { ...f, disabled: previousDisabled } : f))
+          prev.map((f) =>
+            f.name === name ? { ...f, disabled: previousDisabled, plans: previousPlans } : f
+          )
         );
         showNotification(`${t('notification.update_failed')}: ${errorMessage}`, 'error');
       } finally {

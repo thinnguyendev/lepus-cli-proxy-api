@@ -20,6 +20,7 @@ import type { PluginListEntry } from '@/types';
 import { createOAuthAttempts, type OAuthAttempt } from './oauthAttempts';
 import { validateDevinCallback } from './devinOAuth';
 import styles from './OAuthPage.module.scss';
+import iconZai from '@/assets/icons/zai.svg';
 import iconMeta from '@/assets/icons/meta.svg';
 import iconCodex from '@/assets/icons/codex.svg';
 import iconClaude from '@/assets/icons/claude.svg';
@@ -85,6 +86,7 @@ function getErrorStatus(error: unknown): number | undefined {
 }
 
 const PROVIDERS: BuiltInOAuthProviderCard[] = [
+  { kind: 'builtin', id: 'zai', titleKey: 'auth_login.zai_oauth_title', icon: iconZai },
   {
     kind: 'builtin',
     id: 'meta',

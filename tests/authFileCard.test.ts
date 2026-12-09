@@ -26,7 +26,7 @@ describe('auth file card presentation contract', () => {
     expect(header).toContain("ariaLabel={t('auth_files.card_select', { name: file.name })}");
     expect(header).not.toContain('aria-label=');
     expect(footer).toContain('<ToggleSwitch');
-    expect(footer).toContain("t('auth_files.card_toggle', { name: file.name })");
+    expect(footer).toMatch(/name:\s*isZaiConfig\s*\?\s*identity.primary\s*:\s*file.name/);
     expect(footer).toContain('checked={!file.disabled}');
     expect(footer).toContain('statusUpdating[file.name] === true || isManualRefreshing');
     expect(footer).toContain('!isRuntimeOnly &&');

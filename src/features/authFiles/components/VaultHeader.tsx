@@ -1,6 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { IconRefreshCw, IconUpload } from '@/components/ui/icons';
+import {
+  IconFileText,
+  IconRefreshCw,
+  IconUpload,
+  IconSlidersHorizontal,
+} from '@/components/ui/icons';
 import { useRevealGroup } from '@/hooks/motion';
 import styles from './VaultHeader.module.scss';
 
@@ -13,7 +18,9 @@ export type VaultHeaderProps = {
   uploading: boolean;
   disableControls: boolean;
   onUpload: () => void;
+  onImport: () => void;
   onRefresh: () => void;
+  onRouting?: () => void;
 };
 
 /**
@@ -30,7 +37,9 @@ export function VaultHeader(props: VaultHeaderProps) {
     uploading,
     disableControls,
     onUpload,
+    onImport,
     onRefresh,
+    onRouting,
   } = props;
   const { t } = useTranslation();
   const revealRef = useRevealGroup<HTMLElement>();
@@ -64,6 +73,17 @@ export function VaultHeader(props: VaultHeaderProps) {
         </p>
       </div>
       <div className={styles.actions} data-reveal>
+        {onRouting && (
+          <button
+            type="button"
+            className={styles.ghostAction}
+            onClick={onRouting}
+            disabled={disableControls}
+          >
+            <IconSlidersHorizontal size={14} />
+            {t('accountRouting.title')}
+          </button>
+        )}
         <button
           type="button"
           className={styles.ghostAction}
@@ -72,6 +92,15 @@ export function VaultHeader(props: VaultHeaderProps) {
         >
           <IconRefreshCw size={14} className={refreshing ? styles.spinning : undefined} />
           {t('common.refresh')}
+        </button>
+        <button
+          type="button"
+          className={styles.ghostAction}
+          onClick={onImport}
+          disabled={disableControls}
+        >
+          <IconFileText size={14} />
+          {t('auth_files.codex_import_button', { defaultValue: 'Import 9Router' })}
         </button>
         <button
           type="button"

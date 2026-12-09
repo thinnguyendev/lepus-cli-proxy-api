@@ -25,6 +25,11 @@
   min-width: 0;
 }
 
+.zaiActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .errorBanner {
   font-size: 12.5px;
   line-height: 1.5;

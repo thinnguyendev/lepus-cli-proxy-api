@@ -85,6 +85,32 @@ export function normalizeModelList(payload: unknown, { dedupe = false } = {}): M
   });
 }
 
+const IMAGE_MODEL_PATTERNS = [
+  /image/i,
+  /imagen/i,
+  /dall-?e/i,
+  /\bflux\b/i,
+  /seedream/i,
+  /seededit/i,
+  /stable[-\s]?diffusion/i,
+  /\bsdxl?\b/i,
+  /\bbanana\b/i,
+  /ideogram/i,
+  /recraft/i,
+  /kolors/i,
+  /playground[-\s]?v/i,
+];
+
+/**
+ * 判断模型是否为图像生成模型（gpt-image-*、imagen、flux、seedream 等）。
+ * 仅按模型名启发式判定；文本/对话模型返回 false。
+ */
+export function isImageGenerationModel(name: string): boolean {
+  const value = String(name ?? '').trim();
+  if (!value) return false;
+  return IMAGE_MODEL_PATTERNS.some((pattern) => pattern.test(value));
+}
+
 export interface ModelGroup {
   id: string;
   label: string;

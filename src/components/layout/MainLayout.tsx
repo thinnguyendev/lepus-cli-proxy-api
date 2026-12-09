@@ -25,13 +25,11 @@ import {
   IconSidebarOauth,
   IconSidebarPlugins,
   IconSidebarProviders,
-  IconSidebarQuickStart,
   IconSidebarQuota,
   IconSidebarStore,
   IconSidebarSystem,
   IconChevronDown,
 } from '@/components/ui/icons';
-import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
 import {
   useAuthStore,
   useConfigStore,
@@ -46,7 +44,6 @@ import {
   resolvePluginAssetURL,
   type PluginResourceEntry,
 } from '@/features/plugins/pluginResources';
-import { APIKEY_FUN_DISPLAY_NAME, hasApiKeyFunConfig } from '@/features/providers/sponsor';
 import { triggerHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { LANGUAGE_LABEL_KEYS, LANGUAGE_ORDER } from '@/utils/constants';
 import { isSupportedLanguage } from '@/utils/language';
@@ -55,7 +52,6 @@ import type { Theme } from '@/types';
 
 const sidebarIcons: Record<string, ReactNode> = {
   dashboard: <IconSidebarDashboard size={18} />,
-  quickStart: <IconSidebarQuickStart size={18} />,
   aiProviders: <IconSidebarProviders size={18} />,
   authFiles: <IconSidebarAuthFiles size={18} />,
   oauth: <IconSidebarOauth size={18} />,
@@ -311,14 +307,28 @@ export function MainLayout() {
   const { showNotification } = useNotificationStore();
   const location = useLocation();
 
-  const logout = useAuthStore((state) => state.logout);
+  const legacyLogout = useAuthStore((state) => state.logout);
+  const localAuth = useAuthStore((state) => state.localAuth);
+  const localUser = useAuthStore((state) => state.localUser);
+  const canManage = !localAuth || (localUser?.role === 'admin' && !localUser.must_change_password);
+  const logout = () => {
+    if (!localAuth) {
+      legacyLogout();
+      return;
+    }
+    void useAuthStore
+      .getState()
+      .localLogout()
+      .catch((error: Error) => {
+        showNotification(error.message, 'error');
+      });
+  };
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
   const apiBase = useAuthStore((state) => state.apiBase);
   const supportsPlugin = useAuthStore((state) => state.supportsPlugin);
 
   const fetchConfig = useConfigStore((state) => state.fetchConfig);
   const clearCache = useConfigStore((state) => state.clearCache);
-  const config = useConfigStore((state) => state.config);
 
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
@@ -479,13 +489,11 @@ export function MainLayout() {
   );
 
   useEffect(() => {
-    fetchConfig().catch(() => {
-      // Ignore the initial failure; the login flow shows the user-facing prompt.
-    });
-  }, [fetchConfig]);
+    if (canManage) void fetchConfig().catch(() => {});
+  }, [fetchConfig, canManage]);
 
   const loadPluginResources = useCallback(async () => {
-    if (connectionStatus !== 'connected' || !supportsPlugin) {
+    if (!canManage || connectionStatus !== 'connected' || !supportsPlugin) {
       setPluginResources([]);
       return;
     }
@@ -496,11 +504,11 @@ export function MainLayout() {
     } catch {
       setPluginResources([]);
     }
-  }, [connectionStatus, supportsPlugin]);
+  }, [connectionStatus, supportsPlugin, canManage]);
 
   const loadAuthFilesCount = useCallback(async () => {
     const requestID = ++authFilesCountRequestRef.current;
-    if (connectionStatus !== 'connected') {
+    if (!canManage || connectionStatus !== 'connected') {
       setAuthFilesCount(null);
       return;
     }
@@ -513,7 +521,7 @@ export function MainLayout() {
       if (requestID !== authFilesCountRequestRef.current) return;
       setAuthFilesCount(null);
     }
-  }, [connectionStatus]);
+  }, [connectionStatus, canManage]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -583,16 +591,7 @@ export function MainLayout() {
       })
     : [];
 
-  const isApiKeyFunConfigured = hasApiKeyFunConfig(config);
-  const quickStartNavItem: SidebarNavLinkItem = {
-    path: '/quick-start',
-    label: isApiKeyFunConfigured ? APIKEY_FUN_DISPLAY_NAME : undefined,
-    labelKey: isApiKeyFunConfigured ? undefined : 'nav.quick_start',
-    metaKey: 'nav_meta.quick_start',
-    icon: sidebarIcons.quickStart,
-  };
-
-  const navGroups: SidebarNavGroup[] = [
+  const originalNavGroups: SidebarNavGroup[] = [
     {
       id: 'operate',
       labelKey: 'nav_groups.operate',
@@ -603,7 +602,6 @@ export function MainLayout() {
           metaKey: 'nav_meta.dashboard',
           icon: sidebarIcons.dashboard,
         },
-        ...(!isApiKeyFunConfigured ? [quickStartNavItem] : []),
       ],
     },
     {
@@ -615,6 +613,12 @@ export function MainLayout() {
           labelKey: 'nav.ai_providers',
           metaKey: 'nav_meta.ai_providers',
           icon: sidebarIcons.aiProviders,
+        },
+        {
+          path: '/model-access',
+          labelKey: 'modelAccess.title',
+          metaKey: 'modelAccess.manage',
+          icon: sidebarIcons.config,
         },
         {
           path: '/auth-files',
@@ -633,7 +637,6 @@ export function MainLayout() {
           metaKey: 'nav_meta.oauth',
           icon: sidebarIcons.oauth,
         },
-        ...(isApiKeyFunConfigured ? [quickStartNavItem] : []),
       ],
     },
     {
@@ -698,6 +701,23 @@ export function MainLayout() {
         ]
       : []),
   ];
+  const navGroups: SidebarNavGroup[] = [
+    ...(canManage ? originalNavGroups : []),
+    ...(localAuth
+      ? [
+          {
+            id: 'account',
+            labelKey: 'local_auth.account',
+            items: [
+              { path: '/account', labelKey: 'local_auth.account', icon: sidebarIcons.system },
+              ...(canManage
+                ? [{ path: '/users', labelKey: 'local_auth.users', icon: sidebarIcons.authFiles }]
+                : []),
+            ],
+          },
+        ]
+      : []),
+  ];
   const navItems = navGroups.flatMap((group) => flattenNavItems(group.items));
   const navOrder = navItems.map((item) => item.path);
   const getRouteOrder = (pathname: string) => {
@@ -739,6 +759,10 @@ export function MainLayout() {
   }, []);
 
   const handleRefreshAll = async () => {
+    if (!canManage) {
+      await triggerHeaderRefresh();
+      return;
+    }
     clearCache();
     const results = await Promise.allSettled([
       fetchConfig(true),
@@ -1016,6 +1040,17 @@ export function MainLayout() {
         </div>
 
         <div className="header-actions floating-actions">
+          {localAuth && localUser && (
+            <div
+              className="header-identity"
+              title={`${localUser.name || localUser.email} · ${localUser.email} · ${t(`local_auth.${localUser.role}`)}`}
+            >
+              <strong>{localUser.name || localUser.email}</strong>
+              <span>
+                {localUser.email} · {t(`local_auth.${localUser.role}`)}
+              </span>
+            </div>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -1152,7 +1187,6 @@ export function MainLayout() {
         >
           <div className="sidebar-header">
             <div className="sidebar-brand" title={fullBrandName}>
-              <img src={INLINE_LOGO_JPEG} alt="CPAMC logo" className="sidebar-brand-logo" />
               {showSidebarLabels && (
                 <span className="sidebar-brand-text">
                   <span className="sidebar-brand-title">{abbrBrandName}</span>

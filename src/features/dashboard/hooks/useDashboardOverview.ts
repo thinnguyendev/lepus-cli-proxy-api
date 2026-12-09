@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { authFilesApi } from '@/services/api';
+import { authFilesApi, usageStatsApi } from '@/services/api';
+import type { UsageStatsResponse } from '@/services/api';
+import { isImageGenerationModel } from '@/utils/models';
 import { useAuthStore, useConfigStore, useModelsStore } from '@/stores';
 import { useApiKeysForModels } from '@/hooks/useApiKeysForModels';
 import { useProviderRecentRequests } from '@/components/providers/hooks/useProviderRecentRequests';
@@ -128,6 +130,7 @@ export function useDashboardOverview() {
   });
 
   const [authFiles, setAuthFiles] = useState<AuthFileItem[] | null>(null);
+  const [usageStats, setUsageStats] = useState<UsageStatsResponse | null>(null);
 
   const loadAuthFiles = useCallback(async () => {
     if (!connected) return;
@@ -136,6 +139,16 @@ export function useDashboardOverview() {
       setAuthFiles(response.files);
     } catch {
       setAuthFiles(null);
+    }
+  }, [connected]);
+
+  const loadUsageStats = useCallback(async () => {
+    if (!connected) return;
+    try {
+      const stats = await usageStatsApi.getStats();
+      setUsageStats(stats);
+    } catch {
+      setUsageStats(null);
     }
   }, [connected]);
 
@@ -154,7 +167,8 @@ export function useDashboardOverview() {
     void fetchConfig().catch(() => undefined);
     void loadAuthFiles();
     void loadModels();
-  }, [connected, fetchConfig, loadAuthFiles, loadModels]);
+    void loadUsageStats();
+  }, [connected, fetchConfig, loadAuthFiles, loadModels, loadUsageStats]);
 
   const refresh = useCallback(async () => {
     if (!connected) return;
@@ -162,9 +176,10 @@ export function useDashboardOverview() {
       fetchConfig(true),
       loadAuthFiles(),
       loadModels(),
+      loadUsageStats(),
       refreshRecentRequests(),
     ]);
-  }, [connected, fetchConfig, loadAuthFiles, loadModels, refreshRecentRequests]);
+  }, [connected, fetchConfig, loadAuthFiles, loadModels, loadUsageStats, refreshRecentRequests]);
 
   const providerKeyCounts = useMemo(() => (config ? getProviderKeyCounts(config) : null), [config]);
 
@@ -270,6 +285,29 @@ export function useDashboardOverview() {
     };
   }, [authFiles]);
 
+  const modelSplit = useMemo(() => {
+    if (modelsLoading || modelsError) {
+      return {
+        text: null as number | null,
+        image: null as number | null,
+        textNames: [] as string[],
+        imageNames: [] as string[],
+      };
+    }
+    const textNames: string[] = [];
+    const imageNames: string[] = [];
+    models.forEach((model) => {
+      const name = String(model?.name ?? '').trim();
+      if (!name) return;
+      if (isImageGenerationModel(name)) {
+        imageNames.push(name);
+      } else {
+        textNames.push(name);
+      }
+    });
+    return { text: textNames.length, image: imageNames.length, textNames, imageNames };
+  }, [models, modelsLoading, modelsError]);
+
   const counts = useMemo<DashboardCounts>(
     () => ({
       managementKeys: config ? (config.apiKeys?.length ?? 0) : null,
@@ -291,6 +329,8 @@ export function useDashboardOverview() {
     traffic,
     providers,
     credentials,
+    usageStats,
+    modelSplit,
     refresh,
   };
 }

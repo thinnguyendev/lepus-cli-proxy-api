@@ -1,3 +1,4 @@
+import iconZai from '@/assets/icons/zai.svg';
 import type { TFunction } from 'i18next';
 import iconAntigravity from '@/assets/icons/antigravity.svg';
 import iconClaude from '@/assets/icons/claude.svg';
@@ -13,6 +14,8 @@ import iconKimiDark from '@/assets/icons/kimi-dark.svg';
 import iconKimiLight from '@/assets/icons/kimi-light.svg';
 import iconQwen from '@/assets/icons/qwen.svg';
 import iconVertex from '@/assets/icons/vertex.svg';
+import iconCommandCode from '@/assets/icons/commandcode.svg';
+import iconOpenCode from '@/assets/icons/opencode.svg';
 import type { AuthFileItem, ResolvedTheme, ThemeColors } from '@/types';
 import { normalizeOAuthProviderKey } from '@/utils/providerKeys';
 import { parseTimestamp } from '@/utils/timestamp';
@@ -43,6 +46,7 @@ export const QUOTA_PROVIDER_TYPES = new Set<QuotaProviderType>([
 ]);
 
 export const OAUTH_PROVIDER_PRESETS = [
+  'zai',
   'meta',
   'vertex',
   'aistudio',
@@ -52,6 +56,8 @@ export const OAUTH_PROVIDER_PRESETS = [
   'codex',
   'devin',
   'kimi',
+  'commandcode',
+  'opencode-free',
 ];
 
 const OAUTH_PROVIDER_EXCLUDES = new Set(['all', 'unknown', 'empty']);
@@ -77,6 +83,7 @@ export const AUTH_FILE_MANUAL_REFRESH_PROVIDERS = new Set([
 export { TYPE_COLORS } from '@/utils/quota';
 
 export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
+  zai: iconZai,
   antigravity: iconAntigravity,
   aistudio: iconGemini,
   claude: iconClaude,
@@ -89,6 +96,8 @@ export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
   kimi: { light: iconKimiDark, dark: iconKimiLight },
   qwen: iconQwen,
   vertex: iconVertex,
+  commandcode: iconCommandCode,
+  'opencode-free': iconOpenCode,
 };
 
 export const clampCardPageSize = (value: number) =>
@@ -96,8 +105,10 @@ export const clampCardPageSize = (value: number) =>
 
 export const normalizeProviderKey = normalizeOAuthProviderKey;
 
-export const supportsAuthFileManualRefresh = (provider: unknown): boolean =>
-  AUTH_FILE_MANUAL_REFRESH_PROVIDERS.has(normalizeProviderKey(String(provider ?? '')));
+// Backend compat (v7.2): POST /auth-files/refresh does not exist yet
+// (added in backend v7.3). Keep the provider set for the future upgrade
+// and hide all manual-refresh buttons until the backend supports it.
+export const supportsAuthFileManualRefresh = (_provider: unknown): boolean => false;
 
 export const buildOAuthProviderOptions = (values: Iterable<unknown>): string[] => {
   const extraProviders = new Set<string>();
@@ -149,6 +160,7 @@ export const isProblemAuthFile = (file: AuthFileItem): boolean => {
 };
 
 export const getTypeLabel = (t: TFunction, type: string): string => {
+  if (type === 'zai') return 'Z.ai';
   const providerKey = normalizeProviderKey(type);
   const key = `auth_files.filter_${providerKey}`;
   const translated = t(key);

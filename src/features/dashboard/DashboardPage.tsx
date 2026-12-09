@@ -11,7 +11,12 @@ import {
 } from '@/components/ui/icons';
 import { useAuthStore } from '@/stores';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
-import { formatCompactNumber, formatDateValue, formatPercent } from '@/utils/format';
+import {
+  formatCompactNumber,
+  formatDateTimeValue,
+  formatDateValue,
+  formatPercent,
+} from '@/utils/format';
 import { useDashboardOverview } from './hooks/useDashboardOverview';
 import { LiveWire } from './components/LiveWire';
 import { Meter } from './components/Meter';
@@ -40,7 +45,7 @@ export function DashboardPage() {
   const serverVersion = useAuthStore((state) => state.serverVersion);
   const serverBuildDate = useAuthStore((state) => state.serverBuildDate);
 
-  const { connectionStatus, connected, config, counts, traffic, providers, credentials, refresh } =
+  const { connectionStatus, connected, config, counts, traffic, providers, credentials, usageStats, modelSplit, refresh } =
     useDashboardOverview();
 
   useHeaderRefresh(refresh, connected);
@@ -48,8 +53,10 @@ export function DashboardPage() {
   /* Hero 与静态网格走分组级联；异步内容区（图表/供应商）保持整块 reveal */
   const heroRef = useRevealGroup<HTMLElement>();
   const statsRef = useRevealGroup<HTMLElement>(0.12);
+  const usageRef = useRevealOnScroll<HTMLElement>();
   const trafficRef = useRevealOnScroll<HTMLElement>();
   const fleetRef = useRevealOnScroll<HTMLElement>();
+  const modelsRef = useRevealOnScroll<HTMLElement>();
   const detailRef = useRevealGroup<HTMLElement>();
   const ctaRef = useRevealGroup<HTMLElement>();
 
@@ -113,6 +120,18 @@ export function DashboardPage() {
   );
   const versionLabel = serverVersion ? `v${serverVersion.trim().replace(/^[vV]+/, '')}` : null;
   const heroMetaLine = [versionLabel, connectionLabel].filter(Boolean).join(' · ');
+
+  const usageEnabled = usageStats?.enabled !== false;
+  const usageTokens = usageStats?.tokens ?? null;
+  const usageModalities = usageStats?.modalities ?? null;
+  const textModality = usageModalities?.text ?? null;
+  const imageModality = usageModalities?.image ?? null;
+  const modalityTokenMax = Math.max(
+    textModality?.tokens.total ?? 0,
+    imageModality?.tokens.total ?? 0,
+    1
+  );
+  const topUsageModels = usageStats?.models ?? [];
 
   const statTiles = [
     {
@@ -338,6 +357,127 @@ export function DashboardPage() {
         ))}
       </section>
 
+      {/* ---------- Token usage ---------- */}
+      <section className={styles.section} ref={usageRef}>
+        <header className={styles.sectionHead}>
+          <span className={styles.eyebrow}>{t('dashboard.usage_eyebrow')}</span>
+          <h2 className={styles.sectionTitle}>{t('dashboard.usage_title')}</h2>
+          <p className={styles.sectionDescription}>
+            {t('dashboard.usage_description')}
+            {usageStats?.started_at
+              ? ` · ${t('dashboard.usage_since', {
+                  time: formatDateTimeValue(usageStats.started_at, i18n.language),
+                })}`
+              : ''}
+          </p>
+        </header>
+        <div className={styles.panel}>
+          {!usageStats ? (
+            <p className={styles.emptyNote}>{t('dashboard.usage_empty')}</p>
+          ) : !usageEnabled ? (
+            <p className={styles.emptyNote}>{t('dashboard.usage_disabled')}</p>
+          ) : usageStats.requests === 0 ? (
+            <p className={styles.emptyNote}>{t('dashboard.usage_no_requests')}</p>
+          ) : (
+            <>
+              <div className={styles.usageHero}>
+                <div className={styles.usageHeroMain}>
+                  <span className={styles.usageHeroLabel}>
+                    {t('dashboard.usage_total_label')}
+                  </span>
+                  <strong className={styles.usageHeroValue}>
+                    {formatCompactNumber(usageTokens?.total ?? 0)}
+                  </strong>
+                  <span className={styles.usageHeroMeta}>
+                    {t('dashboard.usage_requests_meta', {
+                      total: usageStats.requests.toLocaleString(),
+                      success: usageStats.success.toLocaleString(),
+                      failed: usageStats.failed.toLocaleString(),
+                    })}
+                  </span>
+                </div>
+                <ul className={styles.usageTiles}>
+                  {(
+                    [
+                      ['input', usageTokens?.input ?? 0],
+                      ['output', usageTokens?.output ?? 0],
+                      ['reasoning', usageTokens?.reasoning ?? 0],
+                      ['cached', usageTokens?.cached ?? 0],
+                    ] as const
+                  ).map(([key, value]) => (
+                    <li key={key} className={styles.usageTile}>
+                      <span className={styles.usageTileLabel}>
+                        {t(`dashboard.usage_${key}`)}
+                      </span>
+                      <strong className={styles.usageTileValue}>
+                        {formatCompactNumber(value)}
+                      </strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className={styles.modalityBlock}>
+                <span className={styles.typeBreakdownLabel}>
+                  {t('dashboard.usage_by_modality')}
+                </span>
+                <ul className={styles.modalityList}>
+                  {(
+                    [
+                      ['text', textModality],
+                      ['image', imageModality],
+                    ] as const
+                  ).map(([key, bucket]) => (
+                    <li key={key} className={styles.modalityRow}>
+                      <span className={styles.modalityName}>
+                        {t(`dashboard.usage_modality_${key}`)}
+                      </span>
+                      <span className={styles.modalityBarTrack} aria-hidden="true">
+                        <span
+                          className={`${styles.modalityBarFill} ${
+                            key === 'image' ? styles.modalityBarImage : styles.modalityBarText
+                          }`}
+                          style={{
+                            width: `${Math.max(
+                              2,
+                              ((bucket?.tokens.total ?? 0) / modalityTokenMax) * 100
+                            )}%`,
+                          }}
+                        />
+                      </span>
+                      <span className={styles.modalityNumbers}>
+                        <b>{formatCompactNumber(bucket?.tokens.total ?? 0)}</b>
+                        <i>
+                          {t('dashboard.usage_modality_requests', {
+                            count: (bucket?.requests ?? 0).toLocaleString(),
+                          })}
+                        </i>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {topUsageModels.length > 0 && (
+                <div className={styles.typeBreakdown}>
+                  <span className={styles.typeBreakdownLabel}>
+                    {t('dashboard.usage_top_models')}
+                  </span>
+                  <ul className={styles.typeList}>
+                    {topUsageModels.map((model) => (
+                      <li key={model.name} className={styles.typeChip} title={model.name}>
+                        {model.name}
+                        <b>{formatCompactNumber(model.tokens)}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
       {/* ---------- Traffic ---------- */}
       <section className={styles.section} ref={trafficRef}>
         <header className={styles.sectionHead}>
@@ -402,6 +542,57 @@ export function DashboardPage() {
               ))}
             </ul>
           )}
+        </div>
+      </section>
+
+      {/* ---------- Model catalog split ---------- */}
+      <section className={styles.section} ref={modelsRef}>
+        <header className={styles.sectionHead}>
+          <span className={styles.eyebrow}>{t('dashboard.models_eyebrow')}</span>
+          <h2 className={styles.sectionTitle}>{t('dashboard.models_title')}</h2>
+          <p className={styles.sectionDescription}>{t('dashboard.models_description')}</p>
+        </header>
+        <div className={styles.modelGrid}>
+          <div className={styles.panel}>
+            <header className={styles.panelHead}>
+              <span className={styles.eyebrow}>{t('dashboard.models_text_eyebrow')}</span>
+              <h3 className={styles.panelTitle}>
+                {modelSplit.text === null ? DASH : modelSplit.text.toLocaleString()}{' '}
+                {t('dashboard.models_text_title')}
+              </h3>
+            </header>
+            {modelSplit.textNames.length === 0 ? (
+              <p className={styles.emptyNote}>{t('dashboard.models_empty')}</p>
+            ) : (
+              <ul className={styles.modelChipList}>
+                {modelSplit.textNames.map((name) => (
+                  <li key={name} className={styles.modelChip} title={name}>
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className={styles.panel}>
+            <header className={styles.panelHead}>
+              <span className={styles.eyebrow}>{t('dashboard.models_image_eyebrow')}</span>
+              <h3 className={styles.panelTitle}>
+                {modelSplit.image === null ? DASH : modelSplit.image.toLocaleString()}{' '}
+                {t('dashboard.models_image_title')}
+              </h3>
+            </header>
+            {modelSplit.imageNames.length === 0 ? (
+              <p className={styles.emptyNote}>{t('dashboard.models_image_empty')}</p>
+            ) : (
+              <ul className={styles.modelChipList}>
+                {modelSplit.imageNames.map((name) => (
+                  <li key={name} className={`${styles.modelChip} ${styles.modelChipImage}`}>
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </section>
 

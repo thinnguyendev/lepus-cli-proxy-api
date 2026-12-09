@@ -10,6 +10,8 @@ const QUOTA_IDENTITY_SEPARATOR = '\0';
  * by auth_index.
  */
 export function getQuotaCacheKey(file: AuthFileItem): string {
+  if (file.type === 'zai')
+    return `${file.name}${QUOTA_IDENTITY_SEPARATOR}${String(file.zaiAccountIdentity ?? file.zaiAccountId ?? '')}`;
   if (!isDevinFile(file)) return file.name;
   const authIndex = normalizeRecentRequestAuthIndex(file.authIndex);
   return `${file.name}${QUOTA_IDENTITY_SEPARATOR}${authIndex ?? ''}`;
@@ -17,6 +19,8 @@ export function getQuotaCacheKey(file: AuthFileItem): string {
 
 /** Disambiguate same-name Devin cards without ever falling back to account (a secret). */
 export function getQuotaDisplayName(file: AuthFileItem): string {
+  if (file.type === 'zai' && typeof file.label === 'string' && file.label.trim())
+    return file.label.trim();
   if (!isDevinFile(file)) return file.name;
   const identity = file.email?.trim() || normalizeRecentRequestAuthIndex(file.authIndex);
   return identity ? `${file.name} · ${identity}` : file.name;

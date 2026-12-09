@@ -17,6 +17,30 @@
   transition: border-color 160ms var(--ease-out-strong, ease-out);
 }
 
+.planBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.planEnabled,
+.planDisabled {
+  border: 1px solid var(--border-color);
+  border-radius: $radius-full;
+  padding: 3px 9px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.planEnabled {
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+}
+
+.planDisabled {
+  color: var(--text-tertiary);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .card:hover {
     border-color: var(--border-hover);

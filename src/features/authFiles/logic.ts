@@ -48,7 +48,15 @@ export const matchesAuthFileSearch = (
 ): boolean => {
   if (!term) return true;
   const needle = term.toLowerCase();
-  return [file.name, file.type, file.provider, file.email, file.projectId].some((value) => {
+  return [
+    file.name,
+    file.type,
+    file.provider,
+    file.email,
+    file.projectId,
+    deriveAuthFileIdentity(file).primary,
+    file.plans?.map((plan) => plan.type).join(' '),
+  ].some((value) => {
     const content = (value || '').toString();
     return wildcard ? wildcard.test(content) : content.toLowerCase().includes(needle);
   });

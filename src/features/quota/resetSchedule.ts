@@ -125,6 +125,15 @@ export function collectQuotaRowInstants(
     return collectRows(buckets, 'bucket');
   }
 
+  if (provider === 'zai') {
+    const buckets =
+      (quota as { start?: { buckets?: { id: string; period: string; resetAt: number | null }[] } })
+        .start?.buckets ?? [];
+    return buckets
+      .filter((b) => b.period === 'daily' && isUsableMs(b.resetAt))
+      .map((b) => ({ rowId: b.id, atMs: b.resetAt as number, kind: 'window' as const }));
+  }
+
   if (provider === 'kimi') {
     return collectRows((quota as { rows?: WindowLike[] }).rows ?? [], 'row');
   }

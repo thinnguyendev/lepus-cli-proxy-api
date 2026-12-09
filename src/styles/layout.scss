@@ -171,6 +171,34 @@
     right: var(--shell-gutter);
   }
 
+  .header-identity {
+    display: flex;
+    flex-direction: column;
+    max-width: 240px;
+    padding: 0 8px;
+    font-size: 12px;
+    line-height: 1.4;
+
+    strong,
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    strong {
+      color: var(--text-primary);
+    }
+
+    @media (max-width: 600px) {
+      max-width: 96px;
+
+      span {
+        display: none;
+      }
+    }
+  }
+
   .mobile-sidebar-actions .btn,
   .header-actions .btn {
     width: var(--floating-control-size);

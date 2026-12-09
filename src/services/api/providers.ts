@@ -320,6 +320,7 @@ const serializeApiKeyEntry = (entry: ApiKeyEntry) => {
   const payload: Record<string, unknown> = { 'api-key': entry.apiKey };
   if (entry.proxyUrl) payload['proxy-url'] = entry.proxyUrl;
   if (entry.weight !== undefined) payload.weight = entry.weight;
+  if (entry.disabled !== undefined) payload.disabled = entry.disabled;
   return payload;
 };
 

@@ -1,0 +1,92 @@
+@use '../styles/variables.scss' as *;
+@use '../styles/mixins' as *;
+
+.page {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: $spacing-lg;
+
+  @include mobile {
+    min-height: auto;
+    overflow: visible;
+  }
+}
+
+.pageTitle {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+
+  @include mobile {
+    font-size: 24px;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  padding: $spacing-md 0;
+  border-bottom: 1px solid var(--border-color);
+  overflow-wrap: anywhere;
+
+  &:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.inlineForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $spacing-sm;
+
+  :global(.form-group) {
+    flex: 1 1 260px;
+    margin-bottom: 0;
+  }
+
+  :global(.btn) {
+    flex: 0 0 auto;
+  }
+}
+
+.tokenValue {
+  overflow-wrap: anywhere;
+}
+
+.searchControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-md;
+
+  :global(.form-group) {
+    flex: 1 1 220px;
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .pageTitle {
+    font-size: 20px;
+  }
+}

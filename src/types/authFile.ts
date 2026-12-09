@@ -6,6 +6,7 @@
 import type { RecentRequestBucket } from '@/utils/recentRequests';
 
 export type AuthFileType =
+  | 'zai'
   | 'qwen'
   | 'kimi'
   | 'gemini'
@@ -41,6 +42,9 @@ export interface AuthFileCooldownSnapshot {
 }
 
 export interface AuthFileItem {
+  configBacked?: boolean;
+  accountGroup?: boolean;
+  plans?: Array<{ type: 'start' | 'coding'; enabled: boolean }>;
   name: string;
   type?: AuthFileType | string;
   provider?: string;

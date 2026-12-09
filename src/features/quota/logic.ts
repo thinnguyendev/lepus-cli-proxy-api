@@ -1,3 +1,5 @@
+import { ZAI_CONFIG } from './providers/zai/data';
+import { getQuotaDisplayName } from '@/utils/quota/identity';
 /**
  * 额度页纯逻辑：文件归类、tab 过滤、计数、分页。
  * React-free —— 由 tests/quotaPageLogic.test.ts 直接消费。
@@ -22,6 +24,7 @@ const QUOTA_FILTER_MAP: Record<QuotaProviderType, (file: AuthFileItem) => boolea
   kimi: KIMI_CONFIG.filterFn,
   meta: META_CONFIG.filterFn,
   xai: XAI_CONFIG.filterFn,
+  zai: ZAI_CONFIG.filterFn,
 };
 
 export interface QuotaFileEntry {
@@ -71,7 +74,7 @@ export function filterEntriesBySearch(entries: QuotaFileEntry[], search: string)
   const query = search.trim().toLowerCase();
   if (!query) return entries;
   return entries.filter(({ file }) =>
-    [file.name, file.email].some(
+    [file.name, file.email, getQuotaDisplayName(file)].some(
       (value) => typeof value === 'string' && value.toLowerCase().includes(query)
     )
   );

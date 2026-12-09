@@ -16,6 +16,25 @@ import { parseTimestampMs } from '@/utils/timestamp';
 import { normalizeAuthFileCooldowns, normalizeCooldownTimestamp } from './authFileCooldowns';
 
 type StatusError = { status?: number };
+
+export type Codex9RouterImportResult = {
+  index: number;
+  ok: boolean;
+  error?: string;
+  file_name?: string;
+  email?: string;
+  account_id?: string;
+  plan_type?: string;
+  path?: string;
+};
+
+export type Codex9RouterImportResponse = {
+  status: 'ok' | 'partial' | 'error';
+  imported: number;
+  failed: number;
+  total: number;
+  results: Codex9RouterImportResult[];
+};
 type AuthFileStatusResponse = { status: string; disabled: boolean };
 export type AuthFileLookup = { name: string; authIndex?: string };
 type AuthFileEntry = AuthFilesResponse['files'][number];
@@ -264,6 +283,17 @@ const normalizeAuthFileEntry = (
 
   return {
     ...entry,
+    configBacked: entry.config_backed === true,
+    accountGroup: entry.account_group === true,
+    plans: Array.isArray(entry.plans)
+      ? entry.plans.filter(
+          (plan): plan is { type: 'start' | 'coding'; enabled: boolean } =>
+            typeof plan === 'object' &&
+            plan !== null &&
+            (plan.type === 'start' || plan.type === 'coding') &&
+            typeof plan.enabled === 'boolean'
+        )
+      : undefined,
     cooldownSnapshot: normalizeAuthFileCooldowns(entry.cooldowns, observedAt, receivedAtMs),
     runtimeOnly: readRuntimeOnlyField(entry),
     authIndex: normalizeRecentRequestAuthIndex(entry['auth_index'] ?? entry.authIndex),
@@ -454,6 +484,9 @@ export const authFilesApi = {
       ...(authIndex ? { auth_index: authIndex } : {}),
     });
   },
+
+  import9RouterCodex: (payload: unknown) =>
+    apiClient.post<Codex9RouterImportResponse>('/codex/import-9router', payload),
 
   uploadFiles: async (files: File[]): Promise<AuthFileBatchUploadResult> => {
     const requestedNames = files.map((file) => file.name);

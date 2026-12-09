@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { getCompatibilityBranding } from '../compatibilityBranding';
+import { CompatibilityBrandActions } from './CompatibilityBrandActions';
 import { useTranslation } from 'react-i18next';
 import {
   IconAlertTriangle,
@@ -170,9 +172,26 @@ export function ProviderResourceTable({
     }
     if (r.brand === 'openaiCompatibility') {
       const extra = r.apiKeyEntryCount > 1 ? ` · +${r.apiKeyEntryCount - 1}` : '';
+      const branding = getCompatibilityBranding(r.name ?? r.identifier);
       return (
         <div className={styles.primaryCell}>
-          <span className={styles.primaryName}>{r.name ?? r.identifier}</span>
+          <span className={styles.primaryName}>
+            {branding && (
+              <img
+                src={branding.logo}
+                alt={branding.key}
+                width={18}
+                height={18}
+                style={{
+                  objectFit: 'contain',
+                  borderRadius: 4,
+                  marginRight: 8,
+                  verticalAlign: 'middle',
+                }}
+              />
+            )}
+            {r.name ?? r.identifier}
+          </span>
           <span className={styles.primarySub}>{(r.apiKeyPreview ?? '—') + extra}</span>
         </div>
       );
@@ -270,6 +289,12 @@ export function ProviderResourceTable({
                   .join(' ')}
               >
                 <div className={styles.actions}>
+                  {resource.brand === 'openaiCompatibility' && (
+                    <CompatibilityBrandActions
+                      name={resource.name ?? resource.identifier}
+                      disabled={disableMutations}
+                    />
+                  )}
                   {onToggleDisabled ? (
                     <span className={styles.toggleWrap} onClick={(e) => e.stopPropagation()}>
                       <ToggleSwitch

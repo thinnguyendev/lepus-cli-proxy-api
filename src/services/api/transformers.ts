@@ -118,6 +118,7 @@ const normalizeApiKeyEntry = (entry: unknown): ApiKeyEntry | null => {
     proxyUrl: proxyUrl ? String(proxyUrl) : undefined,
   };
   if (weight !== undefined) result.weight = weight;
+  if (typeof record?.disabled === 'boolean') result.disabled = record.disabled;
   if (authIndex) result.authIndex = authIndex;
   return result;
 };

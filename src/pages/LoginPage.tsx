@@ -13,6 +13,7 @@ import { isSupportedLanguage } from '@/utils/language';
 import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
 import type { ApiError } from '@/types';
 import styles from './LoginPage.module.scss';
+import { LocalLoginPage } from './LocalLoginPage';
 
 /**
  * 将 API 错误转换为本地化的用户友好消息
@@ -128,7 +129,7 @@ export function LoginPage() {
     const init = async () => {
       try {
         const autoLoggedIn = await restoreSession();
-        if (autoLoggedIn) {
+        if (autoLoggedIn && !useAuthStore.getState().localAuth) {
           setAutoLoginSuccess(true);
           // 延迟跳转，让用户看到成功动画
           setTimeout(() => {
@@ -195,6 +196,8 @@ export function LoginPage() {
     [loading, handleSubmit]
   );
 
+  if (useAuthStore.getState().localAuth && !autoLoading) return <LocalLoginPage />;
+
   if (isAuthenticated && !autoLoading && !autoLoginSuccess) {
     const redirect = (location.state as RedirectState | null)?.from?.pathname || '/';
     return <Navigate to={redirect} replace />;
@@ -219,7 +222,7 @@ export function LoginPage() {
         {showSplash ? (
           /* 启动动画 */
           <div className={styles.splashContent}>
-            <img src={INLINE_LOGO_JPEG} alt="CPAMC" className={styles.splashLogo} />
+            <img src={INLINE_LOGO_JPEG} alt="CLI Proxy" className={styles.splashLogo} />
             <h1 className={styles.splashTitle}>{t('splash.title')}</h1>
             <p className={styles.splashSubtitle}>{t('splash.subtitle')}</p>
             <div className={styles.splashLoader}>

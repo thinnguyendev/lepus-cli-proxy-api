@@ -24,12 +24,15 @@ import {
 import { AuthFileCard } from '@/features/authFiles/components/AuthFileCard';
 import { AuthFileDetailsSheet } from '@/features/authFiles/components/AuthFileDetailsSheet';
 import { AuthFileModelsModal } from '@/features/authFiles/components/AuthFileModelsModal';
+import { CodexImportModal } from '@/features/authFiles/components/CodexImportModal';
 import { AuthFilesToolbar } from '@/features/authFiles/components/AuthFilesToolbar';
 import { BatchActionBar } from '@/features/authFiles/components/BatchActionBar';
 import { OAuthExcludedCard } from '@/features/authFiles/components/OAuthExcludedCard';
 import { OAuthModelAliasCard } from '@/features/authFiles/components/OAuthModelAliasCard';
 import { ProviderTabs } from '@/features/authFiles/components/ProviderTabs';
 import { VaultHeader } from '@/features/authFiles/components/VaultHeader';
+import { AccountRoutingPanel } from '@/features/authFiles/components/AccountRoutingPanel';
+import { ZaiAccountSync } from '@/features/authFiles/components/ZaiAccountSync';
 import { VaultPulse } from '@/features/authFiles/components/VaultPulse';
 import { invalidateAuthFileDerivedCaches } from '@/features/authFiles/cacheInvalidation';
 import {
@@ -97,6 +100,8 @@ export function AuthFilesPage() {
   const [viewMode, setViewMode] = useState<'diagram' | 'list'>('list');
   const [sortMode, setSortMode] = useState<AuthFilesSortMode>('default');
   const [uiStateHydrated, setUiStateHydrated] = useState(false);
+  const [codexImportOpen, setCodexImportOpen] = useState(false);
+  const [routingOpen, setRoutingOpen] = useState(false);
 
   const {
     modelsModalOpen,
@@ -145,6 +150,17 @@ export function AuthFilesPage() {
     batchSetStatus,
     batchDelete,
   } = useAuthFilesData({ onFilesMutated: invalidateDerivedCaches });
+
+  const handleCodexImported = useCallback(() => {
+    invalidateDerivedCaches();
+    void loadFiles();
+    showNotification(
+      t('auth_files.codex_import_success_notice', {
+        defaultValue: 'Codex accounts imported from 9Router.',
+      }),
+      'success'
+    );
+  }, [invalidateDerivedCaches, loadFiles, showNotification, t]);
 
   const statusBarCache = useAuthFilesStatusBarCache(files);
 
@@ -582,8 +598,11 @@ export function AuthFilesPage() {
         uploading={uploading}
         disableControls={disableControls}
         onUpload={handleUploadClick}
+        onImport={() => setCodexImportOpen(true)}
         onRefresh={() => void handleHeaderRefresh()}
+        onRouting={() => setRoutingOpen(true)}
       />
+      <AccountRoutingPanel open={routingOpen} onClose={() => setRoutingOpen(false)} />
       <input
         ref={fileInputRef}
         type="file"
@@ -606,6 +625,9 @@ export function AuthFilesPage() {
             setPage(1);
           }}
         />
+        {normalizedFilter === 'zai' && <div className={styles.zaiActions}>
+          <ZaiAccountSync disabled={disableControls} onSynced={() => void handleHeaderRefresh()} />
+        </div>}
 
         <AuthFilesToolbar
           search={search}
@@ -790,6 +812,12 @@ export function AuthFilesPage() {
         onCopyText={copyTextWithNotification}
         onSave={handlePrefixProxySave}
         onChange={handlePrefixProxyChange}
+      />
+
+      <CodexImportModal
+        open={codexImportOpen}
+        onClose={() => setCodexImportOpen(false)}
+        onImported={handleCodexImported}
       />
 
       <BatchActionBar

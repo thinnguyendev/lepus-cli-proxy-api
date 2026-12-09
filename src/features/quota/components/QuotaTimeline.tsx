@@ -94,7 +94,7 @@ export function QuotaTimeline({
       entries.map((entry) => ({
         name: getQuotaCacheKey(entry.file),
         displayName:
-          entry.type === 'devin'
+          entry.type === 'devin' || entry.type === 'zai'
             ? getQuotaDisplayName(entry.file)
             : displayNameFor(entry.file.name),
         provider: entry.type,
@@ -320,6 +320,9 @@ interface LaneProps {
 
 function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneProps) {
   const { t, i18n } = useTranslation();
+  const percentFormatter = new Intl.NumberFormat(i18n.resolvedLanguage, {
+    maximumFractionDigits: 1,
+  });
 
   const windows = useMemo(
     () => projectLane(lane, span.startMs, span.endMs, now, mode),
@@ -358,7 +361,7 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
           {lane.limits.map((limit) => (
             <span key={limit.label} className={styles.laneLimit}>
               {lane.provider === 'meta' ? t(limit.label) : limit.label}{' '}
-              <b>{limit.remaining}%</b>
+              <b>{percentFormatter.format(limit.remaining)}%</b>
             </span>
           ))}
         </div>
@@ -403,7 +406,9 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
                 title={`${lane.displayName}\n${formatDay(window.startMs)} ${formatTime(
                   window.startMs
                 )} → ${formatDay(window.endMs)} ${formatTime(window.endMs)}${
-                  window.remaining !== null ? `\n${window.remaining}% remaining` : ''
+                  window.remaining !== null
+                    ? `\n${percentFormatter.format(window.remaining)}% remaining`
+                    : ''
                 }`}
               >
                 {/* Only the API-reported current window has meaningful usage;
@@ -416,7 +421,9 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
                 )}
                 {showLabel && (
                   <span className={styles.windowLabel}>
-                    {window.remaining !== null ? `${window.remaining}% · ` : ''}
+                    {window.remaining !== null
+                      ? `${percentFormatter.format(window.remaining)}% · `
+                      : ''}
                     {endText}
                   </span>
                 )}

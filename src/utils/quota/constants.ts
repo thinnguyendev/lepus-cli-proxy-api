@@ -4,8 +4,12 @@
 
 import type { TypeColorSet } from '@/types';
 
-// Theme colors for type badges — 与 authFiles/constants.ts 保持同步
+// Shared theme colors for provider badges.
 export const TYPE_COLORS: Record<string, TypeColorSet> = {
+  zai: {
+    light: { bg: '#eae7ff', text: '#3538d4' },
+    dark: { bg: '#262395', text: '#b5b0ff' },
+  },
   qwen: {
     light: { bg: '#ede5fd', text: '#5530c7' },
     dark: { bg: '#36208a', text: '#b5a3f0' },
@@ -61,6 +65,14 @@ export const TYPE_COLORS: Record<string, TypeColorSet> = {
   unknown: {
     light: { bg: '#f0f0f0', text: '#666666', border: '1px dashed #999999' },
     dark: { bg: '#3a3a3a', text: '#aaaaaa', border: '1px dashed #666666' },
+  },
+  commandcode: {
+    light: { bg: '#ececec', text: '#111111' },
+    dark: { bg: '#f3f4f6', text: '#111111' },
+  },
+  'opencode-free': {
+    light: { bg: '#ececec', text: '#111111' },
+    dark: { bg: '#f3f4f6', text: '#111111' },
   },
 };
 

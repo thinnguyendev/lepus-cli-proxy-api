@@ -72,7 +72,7 @@ describe('provider credential weight normalization', () => {
           name: 'example',
           'base-url': 'https://example.com/v1',
           'api-key-entries': [
-            { 'api-key': 'key-a', weight: 8, custom: 'keep-a' },
+            { 'api-key': 'key-a', weight: 8, disabled: true, custom: 'keep-a' },
             { 'api-key': 'key-b', custom: 'keep-b' },
           ],
         },
@@ -97,7 +97,7 @@ describe('provider credential weight normalization', () => {
         name: 'example',
         'base-url': 'https://example.com/v1',
         'api-key-entries': [
-          { 'api-key': 'key-a', custom: 'keep-a' },
+          { 'api-key': 'key-a', disabled: true, custom: 'keep-a' },
           { 'api-key': 'key-b', custom: 'keep-b', weight: 4 },
         ],
       },

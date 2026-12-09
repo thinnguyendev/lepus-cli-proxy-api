@@ -36,6 +36,8 @@ export interface Config {
 }
 
 export type RawConfigSection =
+  | 'account-routing'
+  | 'model-access'
   | 'debug'
   | 'proxy-url'
   | 'request-retry'

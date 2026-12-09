@@ -1,9 +1,14 @@
 const OAUTH_PROVIDER_ALIASES: Record<string, string> = {
+  'openai-compatible-zai': 'zai',
   'anti-gravity': 'antigravity',
   grok: 'xai',
   muse: 'meta',
   'x-ai': 'xai',
   'x.ai': 'xai',
+  'command-code': 'commandcode',
+  'openai-compatible-commandcode': 'commandcode',
+  opencode: 'opencode-free',
+  'openai-compatible-opencode-free': 'opencode-free',
 };
 
 const MANAGEMENT_OAUTH_PROVIDER_PATTERN = /^[a-z0-9-]+$/;

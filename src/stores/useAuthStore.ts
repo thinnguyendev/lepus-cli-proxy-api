@@ -14,7 +14,20 @@ import { useModelsStore } from './useModelsStore';
 import { useQuotaStore } from './useQuotaStore';
 import { detectApiBaseFromLocation, normalizeApiBase } from '@/utils/connection';
 
+import {
+  getLocalUser,
+  localRequest,
+  resetCsrfToken,
+  type LocalUser,
+} from '@/services/api/localAuth';
+import { mountLegacyPanel } from '@/services/legacyPanel';
+
 interface AuthStoreState extends AuthState {
+  localAuth: boolean;
+  localUser: LocalUser | null;
+  localLogin: (email: string, password: string) => Promise<void>;
+  refreshLocalUser: () => Promise<void>;
+  localLogout: () => Promise<void>;
   connectionStatus: ConnectionStatus;
 
   // 操作
@@ -31,6 +44,22 @@ let restoreSessionPromise: Promise<boolean> | null = null;
 export const useAuthStore = create<AuthStoreState>()(
   persist(
     (set, get) => ({
+      localAuth: false,
+      localUser: null,
+      refreshLocalUser: async () => {
+        const localUser = await getLocalUser();
+        set({ localUser, isAuthenticated: true, connectionStatus: 'connected' });
+      },
+      localLogin: async (email, password) => {
+        await localRequest('/auth/login', 'POST', { email, password });
+        resetCsrfToken();
+        await get().refreshLocalUser();
+      },
+      localLogout: async () => {
+        await localRequest('/auth/logout', 'POST');
+        resetCsrfToken();
+        get().logout();
+      },
       // 初始状态
       isAuthenticated: false,
       apiBase: '',
@@ -46,6 +75,32 @@ export const useAuthStore = create<AuthStoreState>()(
         if (restoreSessionPromise) return restoreSessionPromise;
 
         restoreSessionPromise = (async () => {
+          const status = await localRequest<{ enabled: boolean; mode: string }>(
+            '/auth/status'
+          ).catch(() => null);
+          if (status?.enabled === true && status.mode === 'local') {
+            apiClient.setCookieAuth(true);
+            apiClient.setConfig({ apiBase: window.location.origin, managementKey: '' });
+            set({
+              localAuth: true,
+              managementKey: '',
+              rememberPassword: false,
+              apiBase: window.location.origin,
+              localUser: null,
+              isAuthenticated: false,
+            });
+            localStorage.removeItem('isLoggedIn');
+            for (const key of ['managementKey', STORAGE_KEY_AUTH])
+              obfuscatedStorage.removeItem(key);
+            try {
+              await get().refreshLocalUser();
+              return true;
+            } catch {
+              return false;
+            }
+          }
+          apiClient.setCookieAuth(false);
+          mountLegacyPanel();
           obfuscatedStorage.migratePlaintextKeys(['apiBase', 'apiUrl', 'managementKey']);
 
           const wasLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
@@ -139,7 +194,9 @@ export const useAuthStore = create<AuthStoreState>()(
         useConfigStore.getState().clearCache();
         useModelsStore.getState().clearCache();
         useQuotaStore.getState().clearQuotaCache();
+        resetCsrfToken();
         set({
+          localUser: null,
           isAuthenticated: false,
           apiBase: '',
           managementKey: '',
@@ -153,6 +210,14 @@ export const useAuthStore = create<AuthStoreState>()(
 
       // 检查认证状态
       checkAuth: async () => {
+        if (get().localAuth) {
+          try {
+            await get().refreshLocalUser();
+            return true;
+          } catch {
+            return false;
+          }
+        }
         const { managementKey, apiBase } = get();
 
         if (!managementKey || !apiBase) {
@@ -222,8 +287,26 @@ export const useAuthStore = create<AuthStoreState>()(
 
 // 监听全局未授权事件
 if (typeof window !== 'undefined') {
+  let sessionCheck: Promise<void> | null = null;
   window.addEventListener('unauthorized', () => {
-    useAuthStore.getState().logout();
+    const state = useAuthStore.getState();
+    if (!state.localAuth) {
+      state.logout();
+      return;
+    }
+    // An upstream provider's 401 or a temporary outage must not destroy a valid session.
+    if (!sessionCheck) {
+      sessionCheck = fetch('/auth/me', { credentials: 'include', cache: 'no-store' })
+        .then((response) => {
+          if (response.status === 401 && useAuthStore.getState().localUser === state.localUser) {
+            useAuthStore.getState().logout();
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          sessionCheck = null;
+        });
+    }
   });
 
   window.addEventListener('server-version-update', ((e: CustomEvent) => {

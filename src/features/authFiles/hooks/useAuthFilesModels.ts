@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { authFilesApi } from '@/services/api';
+import { deriveAuthFileIdentity } from '@/features/authFiles/identity';
 import { useNotificationStore } from '@/stores';
 import type { AuthFileItem } from '@/types';
 import type { AuthFileModelItem } from '@/features/authFiles/constants';
@@ -59,7 +60,7 @@ export function useAuthFilesModels(): UseAuthFilesModelsResult {
       const cacheKey = item.name.trim();
       const requestId = ++activeModelsRequestIdRef.current;
 
-      setModelsFileName(item.name);
+      setModelsFileName(item.accountGroup ? deriveAuthFileIdentity(item).primary : item.name);
       setModelsFileType(item.type || '');
       setModelsList([]);
       setModelsError(null);
