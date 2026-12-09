@@ -14,7 +14,6 @@ import iconKimiDark from '@/assets/icons/kimi-dark.svg';
 import iconKimiLight from '@/assets/icons/kimi-light.svg';
 import iconQwen from '@/assets/icons/qwen.svg';
 import iconVertex from '@/assets/icons/vertex.svg';
-import iconCommandCode from '@/assets/icons/commandcode.svg';
 import iconOpenCode from '@/assets/icons/opencode.svg';
 import type { AuthFileItem, ResolvedTheme, ThemeColors } from '@/types';
 import { normalizeOAuthProviderKey } from '@/utils/providerKeys';
@@ -56,7 +55,6 @@ export const OAUTH_PROVIDER_PRESETS = [
   'codex',
   'devin',
   'kimi',
-  'commandcode',
   'opencode-free',
 ];
 
@@ -96,7 +94,6 @@ export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
   kimi: { light: iconKimiDark, dark: iconKimiLight },
   qwen: iconQwen,
   vertex: iconVertex,
-  commandcode: iconCommandCode,
   'opencode-free': iconOpenCode,
 };
 

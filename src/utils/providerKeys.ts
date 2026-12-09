@@ -5,8 +5,6 @@ const OAUTH_PROVIDER_ALIASES: Record<string, string> = {
   muse: 'meta',
   'x-ai': 'xai',
   'x.ai': 'xai',
-  'command-code': 'commandcode',
-  'openai-compatible-commandcode': 'commandcode',
   opencode: 'opencode-free',
   'openai-compatible-opencode-free': 'opencode-free',
 };

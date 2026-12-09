@@ -75,7 +75,7 @@ test('user identity editing and server search/pagination', async ({ page }) => {
 
 test('deployed provider logos and CSRF-protected model refresh with retry', async ({ page }) => {
   await mockAdmin(page);
-  const providers = ['commandcode', 'opencode-free'].map((name) => ({
+  const providers = ['opencode-free'].map((name) => ({
     name,
     'base-url': 'https://example.com/v1',
     'api-key-entries': [{ 'api-key': 'mock-key' }],
@@ -104,18 +104,13 @@ test('deployed provider logos and CSRF-protected model refresh with retry', asyn
   });
   await page.goto('/#/ai-providers');
   await page.getByRole('button', { name: /OpenAI Compatible/ }).click();
-  await expect(page.getByAltText('commandcode', { exact: true })).toBeVisible();
   await expect(page.getByAltText('opencode-free', { exact: true })).toBeVisible();
-  const commandRow = page
-    .getByRole('row')
-    .filter({ has: page.getByAltText('commandcode', { exact: true }) });
-  await commandRow.getByRole('button', { name: 'Refresh models', exact: true }).click();
-  await commandRow.getByRole('button', { name: 'Retry refresh', exact: true }).click();
-  await expect(commandRow.getByRole('button', { name: 'Refreshed', exact: true })).toBeVisible();
   const openRow = page
     .getByRole('row')
     .filter({ has: page.getByAltText('opencode-free', { exact: true }) });
   await openRow.getByRole('button', { name: 'Refresh models', exact: true }).click();
-  await expect.poll(() => refreshed).toEqual(['commandcode', 'commandcode', 'opencode-free']);
+  await openRow.getByRole('button', { name: 'Retry refresh', exact: true }).click();
+  await expect(openRow.getByRole('button', { name: 'Refreshed', exact: true })).toBeVisible();
+  await expect.poll(() => refreshed).toEqual(['opencode-free', 'opencode-free']);
   await page.screenshot({ path: 'test-results/provider-branding.png', fullPage: true });
 });

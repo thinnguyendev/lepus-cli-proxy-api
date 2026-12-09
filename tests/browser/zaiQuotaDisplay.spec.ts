@@ -19,7 +19,6 @@ test('quota page merges Z.ai sources into eleven named and refreshable accounts'
   const files = [
     { name: 'codex-example.json', type: 'codex', auth_index: 'codex-example' },
     { name: 'xai-example.json', type: 'xai', auth_index: 'xai-example' },
-    { name: 'commandcode-example.json', type: 'commandcode' },
     { name: 'opencode-example.json', type: 'opencode-free' },
     ...accounts.map((account) => ({
       name: account.auth_file_id,

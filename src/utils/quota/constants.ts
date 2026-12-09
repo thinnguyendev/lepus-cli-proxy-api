@@ -66,10 +66,6 @@ export const TYPE_COLORS: Record<string, TypeColorSet> = {
     light: { bg: '#f0f0f0', text: '#666666', border: '1px dashed #999999' },
     dark: { bg: '#3a3a3a', text: '#aaaaaa', border: '1px dashed #666666' },
   },
-  commandcode: {
-    light: { bg: '#ececec', text: '#111111' },
-    dark: { bg: '#f3f4f6', text: '#111111' },
-  },
   'opencode-free': {
     light: { bg: '#ececec', text: '#111111' },
     dark: { bg: '#f3f4f6', text: '#111111' },
