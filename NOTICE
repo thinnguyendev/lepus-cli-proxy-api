@@ -1,0 +1,16 @@
+Lepus CLI Proxy API
+===================
+
+This repository is derived from the following upstream projects, both
+distributed under the MIT License. Their license texts and copyright
+notices are retained in this distribution:
+
+- CLIProxyAPI — https://github.com/router-for-me/CLIProxyAPI
+  Copyright (c) 2025.9 Luis Pater
+  Copyright (c) 2025.9-present Router-For.ME
+  (see LICENSE)
+
+- Cli-Proxy-API-Management-Center (management UI, "frontend" branch)
+  https://github.com/router-for-me/Cli-Proxy-API-Management-Center
+  Copyright (c) 2026 Router-For.ME
+  (see LICENSE in the frontend branch)
