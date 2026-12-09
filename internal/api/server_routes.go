@@ -55,7 +55,14 @@ func (s *Server) setupRoutes() {
 	s.engine.GET("/healthz", healthzHandler)
 	s.engine.HEAD("/healthz", healthzHandler)
 
-	s.engine.GET("/management.html", s.serveManagementControlPanel)
+	s.engine.GET("/admin", s.serveManagementControlPanel)
+	s.engine.GET("/management.html", func(c *gin.Context) {
+		target := "/admin"
+		if raw := c.Request.URL.RawQuery; raw != "" {
+			target += "?" + raw
+		}
+		c.Redirect(http.StatusMovedPermanently, target)
+	})
 	s.engine.GET("/assets/provider-logo/:name", s.serveProviderLogo)
 
 	// Management OIDC SSO (Authentik) — public endpoints, no management key required.

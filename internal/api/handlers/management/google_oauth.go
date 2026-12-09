@@ -97,7 +97,7 @@ func (h *Handler) GoogleCallback(c *gin.Context) {
 		return
 	}
 	if errParam := c.Query("error"); errParam != "" {
-		c.Redirect(http.StatusFound, "/management.html?google_error="+url.QueryEscape(errParam))
+		c.Redirect(http.StatusFound, "/admin?google_error="+url.QueryEscape(errParam))
 		return
 	}
 	code := c.Query("code")
@@ -106,7 +106,7 @@ func (h *Handler) GoogleCallback(c *gin.Context) {
 	verifier, _ := c.Cookie(googleVerifierCookie)
 	if code == "" || state == "" || storedState == "" || verifier == "" || state != storedState {
 		clearGoogleCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?google_error=invalid_state")
+		c.Redirect(http.StatusFound, "/admin?google_error=invalid_state")
 		return
 	}
 
@@ -114,7 +114,7 @@ func (h *Handler) GoogleCallback(c *gin.Context) {
 	if err != nil {
 		log.WithError(err).Error("google token exchange failed")
 		clearGoogleCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?google_error=token_exchange_failed")
+		c.Redirect(http.StatusFound, "/admin?google_error=token_exchange_failed")
 		return
 	}
 
@@ -136,12 +136,12 @@ func (h *Handler) GoogleCallback(c *gin.Context) {
 	name, _ := identity["name"].(string)
 	if verified, ok := identity["email_verified"].(bool); ok && !verified {
 		clearGoogleCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?google_error=email_not_verified")
+		c.Redirect(http.StatusFound, "/admin?google_error=email_not_verified")
 		return
 	}
 	if strings.TrimSpace(sub) == "" || strings.TrimSpace(email) == "" {
 		clearGoogleCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?google_error=missing_identity")
+		c.Redirect(http.StatusFound, "/admin?google_error=missing_identity")
 		return
 	}
 
@@ -150,27 +150,27 @@ func (h *Handler) GoogleCallback(c *gin.Context) {
 	h.localAccountsMu.RUnlock()
 	if svc == nil {
 		clearGoogleCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?google_error=account_service_unavailable")
+		c.Redirect(http.StatusFound, "/admin?google_error=account_service_unavailable")
 		return
 	}
 	result, err := svc.LoginOAuth(c.Request.Context(), googleProviderName, sub, email, name, systemaccounts.SessionMetadata{UserAgent: c.Request.UserAgent(), IP: localRequestIP(c, localTrustedPolicy(c))})
 	if err != nil {
 		log.WithError(err).Warn("google sign-in rejected")
 		clearGoogleCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?google_error=access_denied")
+		c.Redirect(http.StatusFound, "/admin?google_error=access_denied")
 		return
 	}
 	csrf, err := h.localCSRF.Issue(result.Token)
 	if err != nil {
 		_ = svc.Logout(c.Request.Context(), result.Token)
 		clearGoogleCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?google_error=session_failed")
+		c.Redirect(http.StatusFound, "/admin?google_error=session_failed")
 		return
 	}
 	clearGoogleCookies(c)
 	localCookie(c, localSessionCookie, result.Token, result.ExpiresAt, true)
 	localCookie(c, localCSRFCookie, csrf, result.ExpiresAt, false)
-	c.Redirect(http.StatusFound, "/management.html?google=1")
+	c.Redirect(http.StatusFound, "/admin?google=1")
 }
 
 func clearGoogleCookies(c *gin.Context) {

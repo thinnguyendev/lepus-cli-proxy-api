@@ -199,7 +199,7 @@ func (h *Handler) OIDCCallback(c *gin.Context) {
 	}
 	if errParam := c.Query("error"); errParam != "" {
 		desc := c.Query("error_description")
-		c.Redirect(http.StatusFound, "/management.html?oidc_error="+url.QueryEscape(errParam+": "+desc))
+		c.Redirect(http.StatusFound, "/admin?oidc_error="+url.QueryEscape(errParam+": "+desc))
 		return
 	}
 	code := c.Query("code")
@@ -208,14 +208,14 @@ func (h *Handler) OIDCCallback(c *gin.Context) {
 	verifier, _ := c.Cookie(oidcVerifierCookie)
 	if code == "" || state == "" || storedState == "" || verifier == "" || state != storedState {
 		clearOIDCTempCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?oidc_error=invalid_state")
+		c.Redirect(http.StatusFound, "/admin?oidc_error=invalid_state")
 		return
 	}
 
 	discovery, err := h.fetchOIDCDiscovery(cfg.IssuerURL)
 	if err != nil {
 		clearOIDCTempCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?oidc_error=discovery_failed")
+		c.Redirect(http.StatusFound, "/admin?oidc_error=discovery_failed")
 		return
 	}
 
@@ -223,7 +223,7 @@ func (h *Handler) OIDCCallback(c *gin.Context) {
 	if err != nil {
 		log.WithError(err).Error("oidc token exchange failed")
 		clearOIDCTempCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?oidc_error=token_exchange_failed")
+		c.Redirect(http.StatusFound, "/admin?oidc_error=token_exchange_failed")
 		return
 	}
 
@@ -244,7 +244,7 @@ func (h *Handler) OIDCCallback(c *gin.Context) {
 	sub, _ := identity["sub"].(string)
 	if strings.TrimSpace(sub) == "" {
 		clearOIDCTempCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?oidc_error=missing_sub")
+		c.Redirect(http.StatusFound, "/admin?oidc_error=missing_sub")
 		return
 	}
 	email, _ := identity["email"].(string)
@@ -267,7 +267,7 @@ func (h *Handler) OIDCCallback(c *gin.Context) {
 	token, err := signOIDCSession(cfg.SessionSecret, claims)
 	if err != nil {
 		clearOIDCTempCookies(c)
-		c.Redirect(http.StatusFound, "/management.html?oidc_error=session_sign_failed")
+		c.Redirect(http.StatusFound, "/admin?oidc_error=session_sign_failed")
 		return
 	}
 
@@ -293,7 +293,7 @@ func (h *Handler) OIDCCallback(c *gin.Context) {
 		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
 	})
-	c.Redirect(http.StatusFound, "/management.html?oidc=1")
+	c.Redirect(http.StatusFound, "/admin?oidc=1")
 }
 
 // OIDCLogout clears the management OIDC session cookie.
@@ -336,10 +336,10 @@ func (h *Handler) OIDCLogout(c *gin.Context) {
 	// OIDC-only: never return to classic management-key login form.
 	// Brief logged_out flag lets the SPA clear local storage, then UI redirects to Authentik.
 	if c.Query("stay") == "1" {
-		c.Redirect(http.StatusFound, "/management.html?logged_out=1")
+		c.Redirect(http.StatusFound, "/admin?logged_out=1")
 		return
 	}
-	c.Redirect(http.StatusFound, "/management.html?logged_out=1")
+	c.Redirect(http.StatusFound, "/admin?logged_out=1")
 }
 
 func (h *Handler) sessionFromRequest(c *gin.Context) (*oidcSessionClaims, string) {
