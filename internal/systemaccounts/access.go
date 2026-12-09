@@ -115,12 +115,14 @@ func (r *PostgresRepository) DeleteUserKey(ctx context.Context, accountID, keyID
 }
 
 // AuthenticateUserKey resolves a raw key token to its account and access rules.
+// Any bearer token is a candidate: lookups are digest-based, so tokens that
+// were never issued simply miss.
 func (r *PostgresRepository) AuthenticateUserKey(ctx context.Context, token string) (UserKeyCredential, error) {
 	var cred UserKeyCredential
-	if !strings.HasPrefix(token, UserKeyPrefix) {
+	if token == "" {
 		return cred, ErrNotFound
 	}
-	err := r.pool.QueryRow(ctx, `SELECT `+userKeyColumns+`,a.group_name,a.status,a.disabled FROM system_user_keys k JOIN system_accounts a ON a.id=k.account_id WHERE k.key_hash=$1 AND k.disabled=false`, HashUserKey(token)).
+	err := r.pool.QueryRow(ctx, `SELECT k.id::text,k.account_id::text,k.name,k.key_prefix,k.created_at,k.last_used_at,k.disabled,a.group_name,a.status,a.disabled FROM system_user_keys k JOIN system_accounts a ON a.id=k.account_id WHERE k.key_hash=$1 AND k.disabled=false`, HashUserKey(token)).
 		Scan(&cred.Key.ID, &cred.Key.AccountID, &cred.Key.Name, &cred.Key.KeyPrefix, &cred.Key.CreatedAt, &cred.Key.LastUsedAt, &cred.Key.Disabled, &cred.Group, &cred.Status, &cred.Disabled)
 	if err != nil {
 		return cred, mapDatabaseError(err)

@@ -1,6 +1,7 @@
 // Package userkeys authenticates per-account proxy API keys backed by the
-// system accounts store. Keys carry the cpa-uk- prefix so unrelated credentials
-// are never looked up.
+// system accounts store. New keys carry the cpa-uk- prefix; legacy config
+// api-keys imported into the store are honored as well so existing clients
+// keep working after migration.
 package userkeys
 
 import (
@@ -43,9 +44,6 @@ func (p *provider) Authenticate(ctx context.Context, r *http.Request) (*sdkacces
 	token := extractRequestKey(r)
 	if token == "" {
 		return nil, sdkaccess.NewNoCredentialsError()
-	}
-	if !strings.HasPrefix(token, systemaccounts.UserKeyPrefix) {
-		return nil, sdkaccess.NewNotHandledError()
 	}
 	cred, err := p.repo.AuthenticateUserKey(ctx, token)
 	if err != nil {
