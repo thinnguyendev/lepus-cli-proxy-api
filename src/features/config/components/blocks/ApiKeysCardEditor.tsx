@@ -1,5 +1,6 @@
 import { memo, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useNotificationStore } from '@/stores';
@@ -126,6 +127,13 @@ export const ApiKeysCardEditor = memo(function ApiKeysCardEditor({
         <Button size="sm" onClick={openAddModal} disabled={disabled}>
           {t('config_management.visual.api_keys.add')}
         </Button>
+      </div>
+
+      <div className={styles.migrationNotice} role="note">
+        <span>{t('config_management.visual.api_keys.migration_notice')}</span>
+        <Link to="/account" className={styles.migrationLink}>
+          {t('config_management.visual.api_keys.migration_action')}
+        </Link>
       </div>
 
       {apiKeys.length === 0 ? (

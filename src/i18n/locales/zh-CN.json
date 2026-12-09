@@ -1311,6 +1311,8 @@
         "generate": "生成",
         "empty": "暂无 API 密钥",
         "hint": "每个条目代表一个 API 密钥（与 「API 密钥管理」 页面样式一致）",
+      "migration_notice": "传统配置 API 密钥已弃用——现有密钥已迁移到管理员账户，现在按账户管理。",
+      "migration_action": "管理账户 API 密钥 →",
         "edit_title": "编辑 API 密钥",
         "add_title": "添加 API 密钥",
         "input_label": "API 密钥",

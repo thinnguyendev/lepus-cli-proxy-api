@@ -1327,6 +1327,8 @@
         "generate": "Generate",
         "empty": "No API keys",
         "hint": "Each entry represents an API key (consistent with 'API Key Management' page style)",
+      "migration_notice": "Legacy config API keys are deprecated — existing keys were migrated to the admin account and are now managed per account.",
+      "migration_action": "Manage account API keys →",
         "edit_title": "Edit API Key",
         "add_title": "Add API Key",
         "input_label": "API Key",

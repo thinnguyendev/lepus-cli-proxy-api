@@ -1337,6 +1337,8 @@
         "generate": "產生",
         "empty": "暫無 API 金鑰",
         "hint": "每個條目代表一個 API 金鑰（與「API 金鑰管理」頁面樣式一致）",
+      "migration_notice": "傳統配置 API 金鑰已棄用——現有金鑰已遷移到管理員帳戶，現在按帳戶管理。",
+      "migration_action": "管理帳戶 API 金鑰 →",
         "edit_title": "編輯 API 金鑰",
         "add_title": "新增 API 金鑰",
         "input_label": "API 金鑰",
