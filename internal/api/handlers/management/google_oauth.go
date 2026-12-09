@@ -34,7 +34,7 @@ func (h *Handler) googleOAuthConfig() *GoogleOAuthConfig {
 	clientSecret := strings.TrimSpace(os.Getenv("CPA_GOOGLE_CLIENT_SECRET"))
 	redirect := strings.TrimSpace(os.Getenv("CPA_GOOGLE_REDIRECT_URL"))
 	if redirect == "" {
-		redirect = "https://cli.tnvn.pw/auth/google/callback"
+		redirect = "https://ai.thinnguyen.com/auth/google/callback"
 	}
 	if clientID == "" || clientSecret == "" {
 		return nil
