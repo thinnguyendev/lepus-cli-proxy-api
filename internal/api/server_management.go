@@ -359,8 +359,6 @@ func (s *Server) serveProviderLogo(c *gin.Context) {
 	switch name {
 	case "opencode", "opencode-free", "oc":
 		name = "opencode"
-	case "commandcode", "command-code", "cmc":
-		name = "commandcode"
 	default:
 		c.AbortWithStatus(http.StatusNotFound)
 		return

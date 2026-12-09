@@ -15,8 +15,6 @@ import (
 // config.yaml api-key-entries.
 func FileManagedOpenAICompatName(provider string) string {
 	switch strings.ToLower(strings.TrimSpace(provider)) {
-	case "commandcode", "command-code", "command_code":
-		return "commandcode"
 	case "opencode-free", "opencode", "opencode_free":
 		return "opencode-free"
 	default:
@@ -57,8 +55,6 @@ func applyFileManagedOpenAICompat(a *coreauth.Auth, metadata map[string]any, cfg
 	a.Provider = name
 	if FileManagedOpenAICompatName(a.Label) != "" || strings.TrimSpace(a.Label) == "" {
 		switch name {
-		case "commandcode":
-			a.Label = "Command Code"
 		case "opencode-free":
 			a.Label = "OpenCode Free"
 		default:

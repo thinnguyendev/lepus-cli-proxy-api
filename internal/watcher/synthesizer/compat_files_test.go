@@ -10,14 +10,14 @@ import (
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
-func TestFileSynthesizer_CommandCodeAuthGetsCompatAttributes(t *testing.T) {
+func TestFileSynthesizer_OpenCodeFreeAuthGetsCompatAttributes(t *testing.T) {
 	tempDir := t.TempDir()
 	payload := []byte(`{
-		"type": "commandcode",
+		"type": "opencode-free",
 		"api_key": "user_abc123",
-		"prefix": "cmc"
+		"prefix": "oc"
 	}`)
-	if err := os.WriteFile(filepath.Join(tempDir, "commandcode.json"), payload, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(tempDir, "opencode-free.json"), payload, 0o600); err != nil {
 		t.Fatalf("write auth file: %v", err)
 	}
 
@@ -25,9 +25,9 @@ func TestFileSynthesizer_CommandCodeAuthGetsCompatAttributes(t *testing.T) {
 		Config: &config.Config{
 			OpenAICompatibility: []config.OpenAICompatibility{
 				{
-					Name:    "commandcode",
-					Prefix:  "cmc",
-					BaseURL: "https://api.commandcode.ai/provider/v1",
+					Name:    "opencode-free",
+					Prefix:  "oc",
+					BaseURL: "https://opencode.ai/zen/v1",
 					Headers: map[string]string{"x-cli-environment": "production"},
 					Models: []config.OpenAICompatibilityModel{
 						{Name: "deepseek/deepseek-v4-pro", Alias: "deepseek/deepseek-v4-pro"},
@@ -48,22 +48,22 @@ func TestFileSynthesizer_CommandCodeAuthGetsCompatAttributes(t *testing.T) {
 		t.Fatalf("expected 1 auth, got %d", len(auths))
 	}
 	auth := auths[0]
-	if auth.Provider != "commandcode" {
-		t.Fatalf("provider = %q, want commandcode", auth.Provider)
+	if auth.Provider != "opencode-free" {
+		t.Fatalf("provider = %q, want opencode-free", auth.Provider)
 	}
-	if auth.Attributes["compat_name"] != "commandcode" {
+	if auth.Attributes["compat_name"] != "opencode-free" {
 		t.Fatalf("compat_name = %q", auth.Attributes["compat_name"])
 	}
-	if auth.Attributes["provider_key"] != "openai-compatible-commandcode" {
+	if auth.Attributes["provider_key"] != "openai-compatible-opencode-free" {
 		t.Fatalf("provider_key = %q", auth.Attributes["provider_key"])
 	}
 	if auth.Attributes["api_key"] != "user_abc123" {
 		t.Fatalf("api_key = %q", auth.Attributes["api_key"])
 	}
-	if auth.Attributes["base_url"] != "https://api.commandcode.ai/provider/v1" {
+	if auth.Attributes["base_url"] != "https://opencode.ai/zen/v1" {
 		t.Fatalf("base_url = %q", auth.Attributes["base_url"])
 	}
-	if auth.Prefix != "cmc" {
+	if auth.Prefix != "oc" {
 		t.Fatalf("prefix = %q", auth.Prefix)
 	}
 	if auth.Attributes["header:x-cli-environment"] != "production" {
@@ -78,13 +78,6 @@ func TestConfigSynthesizer_SkipsFileManagedOpenAICompatKeys(t *testing.T) {
 	ctx := &SynthesisContext{
 		Config: &config.Config{
 			OpenAICompatibility: []config.OpenAICompatibility{
-				{
-					Name:    "commandcode",
-					BaseURL: "https://api.commandcode.ai/provider/v1",
-					APIKeyEntries: []config.OpenAICompatibilityAPIKey{
-						{APIKey: "user_should_not_synthesize"},
-					},
-				},
 				{
 					Name:    "opencode-free",
 					BaseURL: "https://opencode.ai/zen/v1",

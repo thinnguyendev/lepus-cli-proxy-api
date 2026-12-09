@@ -451,11 +451,6 @@ func (s *Service) registerExecutorForAuth(a *coreauth.Auth, forceReplace bool) {
 // wrapping it so plugin AuthProvider refresh remains available.
 // When respectNonOwned is true, an existing non-owned executor is preserved unless it is a
 // bare OpenAI-compat executor that should be upgraded to the plugin-refresh wrapper.
-func isCommandCodeProviderKey(providerKey string) bool {
-	p := strings.ToLower(strings.TrimSpace(providerKey))
-	return strings.Contains(p, "commandcode") || strings.Contains(p, "command-code")
-}
-
 func (s *Service) registerOpenAICompatProviderExecutor(providerKey string, auth *coreauth.Auth, cfg *config.Config, forceReplace bool, respectNonOwned bool) {
 	if s == nil || s.coreManager == nil {
 		return
@@ -464,13 +459,8 @@ func (s *Service) registerOpenAICompatProviderExecutor(providerKey string, auth 
 	if providerKey == "" {
 		providerKey = "openai-compatibility"
 	}
-	var nextExecutor coreauth.ProviderExecutor
-	if isCommandCodeProviderKey(providerKey) {
-		nextExecutor = executor.NewCommandCodeExecutor(providerKey, cfg)
-	} else {
-		compatExecutor := executor.NewOpenAICompatExecutor(providerKey, cfg)
-		nextExecutor = s.wrapOpenAICompatIfPluginAuth(compatExecutor, auth, cfg)
-	}
+	compatExecutor := executor.NewOpenAICompatExecutor(providerKey, cfg)
+	nextExecutor := s.wrapOpenAICompatIfPluginAuth(compatExecutor, auth, cfg)
 	if !forceReplace {
 		if existingExecutor, hasExecutor := s.coreManager.Executor(providerKey); hasExecutor {
 			decisionExisting := existingExecutor
