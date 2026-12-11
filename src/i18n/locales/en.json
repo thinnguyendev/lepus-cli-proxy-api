@@ -1327,8 +1327,8 @@
         "generate": "Generate",
         "empty": "No API keys",
         "hint": "Each entry represents an API key (consistent with 'API Key Management' page style)",
-      "migration_notice": "Legacy config API keys are deprecated — existing keys were migrated to the admin account and are now managed per account.",
-      "migration_action": "Manage account API keys →",
+        "migration_notice": "Legacy config API keys are deprecated — existing keys were migrated to the admin account and are now managed per account.",
+        "migration_action": "Manage account API keys →",
         "edit_title": "Edit API Key",
         "add_title": "Add API Key",
         "input_label": "API Key",
@@ -1990,6 +1990,15 @@
     "modelCatalog": {
       "notLoaded": "Not loaded"
     }
+  },
+  "mcp": {
+    "title": "MCP image server",
+    "intro": "Connect ChatGPT, Claude, or any MCP client to generate and edit images through this server.",
+    "endpoint": "Endpoint",
+    "claude_config": "Client configuration",
+    "copied": "Copied!",
+    "docs_link": "Agent documentation (GET /mcp)",
+    "note_keys": "Use one of your API keys above as the bearer token. Provider/model limits and usage accounting follow your account."
   },
   "local_auth": {
     "until_signed_out": "Until signed out or revoked",

@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/stores';
+import { McpCard } from '@/features/mcp/McpCard';
 import {
   localRequest,
   createMyKey,
@@ -157,6 +158,7 @@ export function AccountPage() {
         ))}
         {keys.length === 0 && <p>{t('local_auth.no_keys')}</p>}
       </Card>
+      <McpCard />
       <Card title={t('local_auth.sessions')}>
         <div className={styles.actions}>
           <Button variant="secondary" disabled={busy} onClick={() => void run(loadSessions)}>

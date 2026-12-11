@@ -1311,8 +1311,8 @@
         "generate": "生成",
         "empty": "暂无 API 密钥",
         "hint": "每个条目代表一个 API 密钥（与 「API 密钥管理」 页面样式一致）",
-      "migration_notice": "传统配置 API 密钥已弃用——现有密钥已迁移到管理员账户，现在按账户管理。",
-      "migration_action": "管理账户 API 密钥 →",
+        "migration_notice": "传统配置 API 密钥已弃用——现有密钥已迁移到管理员账户，现在按账户管理。",
+        "migration_action": "管理账户 API 密钥 →",
         "edit_title": "编辑 API 密钥",
         "add_title": "添加 API 密钥",
         "input_label": "API 密钥",
@@ -1974,6 +1974,15 @@
     "modelCatalog": {
       "notLoaded": "未加载"
     }
+  },
+  "mcp": {
+    "title": "MCP 图像服务器",
+    "intro": "连接 ChatGPT、Claude 或任意 MCP 客户端，通过本服务器生成和编辑图像。",
+    "endpoint": "端点",
+    "claude_config": "客户端配置",
+    "copied": "已复制！",
+    "docs_link": "Agent 文档（GET /mcp）",
+    "note_keys": "使用上方任一 API key 作为 bearer token。Provider/model 限制与用量统计跟随你的账户。"
   },
   "local_auth": {
     "until_signed_out": "直到退出登录或撤销会话",
