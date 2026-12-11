@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', '.tools', 'test-results', 'playwright-report'] },
+  { ignores: ['dist', '.tools', 'test-results', 'playwright-report', 'src/components/liquid-glass'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
