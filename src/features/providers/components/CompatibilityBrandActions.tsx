@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/ui/button';
 import { apiClient } from '@/services/api/client';
 import { useConfigStore } from '@/stores';
 import { getCompatibilityBranding } from '../compatibilityBranding';

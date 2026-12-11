@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { ToggleSwitch } from '@/ui/switch';
 import { configFieldDomId } from '../../searchIndex';
 import styles from './Field.module.scss';
 

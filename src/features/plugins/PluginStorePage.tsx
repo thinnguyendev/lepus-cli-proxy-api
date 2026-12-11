@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Input } from '@/components/ui/Input';
-import { Modal } from '@/components/ui/Modal';
-import { Select } from '@/components/ui/Select';
+import { Button } from '@/ui/button';
+import { EmptyState } from '@/ui/empty';
+import { Input } from '@/ui/input';
+import { Modal } from '@/ui/modal';
+import { Select } from '@/ui/select';
 import {
   IconAlertTriangle,
   IconDownload,

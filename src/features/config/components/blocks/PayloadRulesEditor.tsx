@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Select } from '@/components/ui/Select';
+import { Button } from '@/ui/button';
+import { Select } from '@/ui/select';
 import type {
   PayloadHeaderEntry,
   PayloadModelEntry,

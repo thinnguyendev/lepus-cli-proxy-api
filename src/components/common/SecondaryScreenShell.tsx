@@ -1,6 +1,6 @@
 import { forwardRef, type ReactNode } from 'react';
-import { Button } from '@/components/ui/Button';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { Button } from '@/ui/button';
+import { LoadingSpinner } from '@/ui/skeleton';
 import { IconChevronLeft } from '@/components/ui/icons';
 import styles from './SecondaryScreenShell.module.scss';
 

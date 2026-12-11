@@ -4,14 +4,10 @@ import {
   useId,
   useRef,
   useState,
-  type ReactNode,
   type PropsWithChildren,
+  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
-import { IconX } from '../icons';
-import { FOCUSABLE_SELECTOR, lockScroll, unlockScroll } from '../scrollLock';
-import styles from './Sheet.module.scss';
 
 export type SheetSize = 'md' | 'lg' | 'xl';
 
@@ -36,10 +32,12 @@ interface SheetProps {
 
 const CLOSE_ANIMATION_DURATION = 280;
 const SIZE_CLASS: Record<SheetSize, string> = {
-  md: styles.sizeMd,
-  lg: styles.sizeLg,
-  xl: styles.sizeXl,
+  md: 'w-full max-w-md',
+  lg: 'w-full max-w-lg',
+  xl: 'w-full max-w-2xl',
 };
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
 
 export function Sheet({
   open,
@@ -55,7 +53,6 @@ export function Sheet({
   confirmClose,
   children,
 }: PropsWithChildren<SheetProps>) {
-  const { t } = useTranslation();
   const titleId = useId();
   const descId = useId();
   const [isVisible, setIsVisible] = useState(false);
@@ -69,7 +66,7 @@ export function Sheet({
   const getFocusableElements = useCallback(() => {
     if (!sheetRef.current) return [] as HTMLElement[];
     return Array.from(sheetRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-      (el) => !el.hasAttribute('disabled') && el.tabIndex !== -1
+      (el) => !el.hasAttribute('disabled') && el.tabIndex !== -1,
     );
   }, []);
 
@@ -81,17 +78,14 @@ export function Sheet({
         setIsVisible(false);
         setIsClosing(false);
         closeTimerRef.current = null;
-        if (notifyParent) {
-          onClose();
-        }
+        if (notifyParent) onClose();
       }, CLOSE_ANIMATION_DURATION);
     },
-    [onClose]
+    [onClose],
   );
 
   useEffect(() => {
     let cancelled = false;
-
     if (open) {
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
@@ -108,7 +102,6 @@ export function Sheet({
         startClose(false);
       });
     }
-
     return () => {
       cancelled = true;
     };
@@ -128,18 +121,18 @@ export function Sheet({
 
   useEffect(() => {
     return () => {
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current);
-      }
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
     };
   }, []);
 
   const shouldLockScroll = open || isVisible;
-
   useEffect(() => {
     if (!shouldLockScroll) return;
-    lockScroll();
-    return () => unlockScroll();
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
   }, [shouldLockScroll]);
 
   useEffect(() => {
@@ -197,65 +190,59 @@ export function Sheet({
 
   if (!open && !isVisible) return null;
 
-  const stateClass = isClosing ? styles.exiting : styles.entering;
-  const overlayCls = `${styles.overlay} ${stateClass}`.trim();
-  const contentCls = [styles.content, SIZE_CLASS[size], stateClass, className]
-    .filter(Boolean)
-    .join(' ');
-
-  const content = (
+  return createPortal(
     <div
-      className={overlayCls}
+      className={`fixed inset-0 z-50 bg-black/40 transition-opacity duration-300 ${isClosing ? 'opacity-0' : 'opacity-100'}`}
       role="presentation"
-      onMouseDown={(e) => {
-        if (closeDisabled) return;
-        if (e.target === e.currentTarget) handleClose();
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !closeDisabled) handleClose();
       }}
     >
       <div
         ref={sheetRef}
-        className={contentCls}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descId : undefined}
-        aria-label={!title && ariaLabel ? ariaLabel : undefined}
+        aria-label={ariaLabel}
         tabIndex={-1}
-        onMouseDown={(e) => e.stopPropagation()}
+        className={`absolute right-0 top-0 flex h-full flex-col border-l border-border bg-background shadow-2xl outline-none transition-transform duration-300 ${SIZE_CLASS[size]} ${isClosing ? 'translate-x-full' : 'translate-x-0'} ${className ?? ''}`}
       >
-        <button
-          ref={closeBtnRef}
-          type="button"
-          className={styles.closeBtn}
-          onClick={closeDisabled ? undefined : handleClose}
-          disabled={closeDisabled}
-          aria-label={t('common.close')}
-        >
-          <IconX size={18} />
-        </button>
-        {(eyebrow || title || description) && (
-          <div className={styles.header}>
-            {eyebrow ? <div className={styles.eyebrow}>{eyebrow}</div> : null}
-            {title ? (
-              <h2 id={titleId} className={styles.title}>
+        <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="min-w-0">
+            {eyebrow && <div className="text-xs uppercase tracking-wide text-faint">{eyebrow}</div>}
+            {title && (
+              <h2 id={titleId} className="mt-0.5 text-[15px] font-semibold">
                 {title}
               </h2>
-            ) : null}
-            {description ? (
-              <p id={descId} className={styles.description}>
+            )}
+            {description && (
+              <p id={descId} className="mt-1 text-[13px] text-muted">
                 {description}
               </p>
-            ) : null}
+            )}
           </div>
-        )}
-        <div ref={bodyRef} className={styles.body}>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            aria-label="Close"
+            disabled={closeDisabled}
+            onClick={() => {
+              if (!closeDisabled) handleClose();
+            }}
+            className="rounded-md p-1.5 text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4" aria-hidden>
+              <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" />
+            </svg>
+          </button>
+        </header>
+        <div ref={bodyRef} className="flex-1 overflow-y-auto px-5 py-4">
           {children}
         </div>
-        {footer ? <div className={styles.footer}>{footer}</div> : null}
+        {footer && <footer className="flex justify-end gap-2 border-t border-border px-5 py-3">{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
-
-  if (typeof document === 'undefined') return content;
-  return createPortal(content, document.body);
 }

@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AutocompleteInput } from '@/components/ui/AutocompleteInput';
-import { Card } from '@/components/ui/Card';
+import { AutocompleteInput } from '@/ui/autocomplete';
+import { Card } from '@/ui/card';
 import { IconCheck, IconNetwork } from '@/components/ui/icons';
 import { useThemeStore } from '@/stores';
 import { getAuthFileIcon, getTypeLabel, normalizeProviderKey } from '../constants';

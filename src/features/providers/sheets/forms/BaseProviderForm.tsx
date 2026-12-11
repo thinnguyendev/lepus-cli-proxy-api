@@ -8,8 +8,8 @@ import {
   IconPlus,
   IconX,
 } from '@/components/ui/icons';
-import { Collapsible } from '@/components/ui/Collapsible';
-import { Select } from '@/components/ui/Select';
+import { Collapsible } from '@/ui/collapsible';
+import { Select } from '@/ui/select';
 import {
   DISABLE_ALL_RULE,
   ExcludedModelsPicker,

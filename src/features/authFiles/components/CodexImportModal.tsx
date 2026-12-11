@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
+import { Button } from '@/ui/button';
+import { Modal } from '@/ui/modal';
 import { IconFileText, IconUpload } from '@/components/ui/icons';
 import { authFilesApi, type Codex9RouterImportResponse } from '@/services/api';
 import styles from './CodexImportModal.module.scss';

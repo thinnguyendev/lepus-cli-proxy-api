@@ -1,11 +1,11 @@
 import { useCallback, useMemo, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { Sheet } from '@/components/ui/Sheet';
-import { Button } from '@/components/ui/Button';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Input } from '@/components/ui/Input';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Sheet } from '@/ui/sheet';
+import { Button } from '@/ui/button';
+import { LoadingSpinner } from '@/ui/skeleton';
+import { Input } from '@/ui/input';
+import { ToggleSwitch } from '@/ui/switch';
 import { useNotificationStore } from '@/stores';
 import type {
   PrefixProxyEditorField,

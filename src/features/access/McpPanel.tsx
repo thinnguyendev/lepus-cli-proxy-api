@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GlassButton } from '@/components/liquid-glass';
+import { Button } from '@/ui/button';
+import { Card, CardBody, CardHeader } from '@/ui/card';
 import { copyToClipboard } from '@/utils/clipboard';
-import styles from './Access.module.scss';
 
 export function McpPanel() {
   const { t } = useTranslation();
@@ -30,42 +30,41 @@ export function McpPanel() {
   };
 
   return (
-    <section className={styles.panel} aria-label={t('access.tab_mcp')}>
-      <p className={styles.muted}>{t('mcp.intro')}</p>
-      <div className={styles.field}>
-        <span className={styles.label}>{t('mcp.endpoint')}</span>
-        <div className={styles.copyRow}>
-          <code className={styles.value}>{endpoint}</code>
-          <GlassButton
-            size="sm"
-            material="tinted"
-            className="bg-neutral-200 dark:bg-neutral-700"
-            onClick={() => void copy(endpoint, 'endpoint')}
-          >
-            {copied === 'endpoint' ? t('mcp.copied') : t('common.copy')}
-          </GlassButton>
-        </div>
-      </div>
-      <div className={styles.field}>
-        <span className={styles.label}>{t('mcp.claude_config')}</span>
-        <pre className={styles.snippet}>{clientConfig}</pre>
-        <div className={styles.actionRow}>
-          <GlassButton
-            size="sm"
-            material="tinted"
-            className="bg-neutral-200 dark:bg-neutral-700"
-            onClick={() => void copy(clientConfig, 'config')}
-          >
-            {copied === 'config' ? t('mcp.copied') : t('common.copy')}
-          </GlassButton>
-          <GlassButton size="sm" asChild>
-            <a href="/mcp" target="_blank" rel="noreferrer">
+    <section aria-label={t('access.tab_mcp')}>
+      <p className="mb-4 max-w-2xl text-[13px] text-muted">{t('mcp.intro')}</p>
+
+      <Card className="mb-4">
+        <CardHeader title={t('mcp.endpoint')} />
+        <CardBody>
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 break-all rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs">
+              {endpoint}
+            </code>
+            <Button size="sm" variant="secondary" onClick={() => void copy(endpoint, 'endpoint')}>
+              {copied === 'endpoint' ? t('mcp.copied') : t('common.copy')}
+            </Button>
+          </div>
+        </CardBody>
+      </Card>
+
+      <Card className="mb-4">
+        <CardHeader title={t('mcp.claude_config')} />
+        <CardBody>
+          <pre className="overflow-x-auto rounded-lg border border-border bg-background p-3 font-mono text-xs leading-5">
+            {clientConfig}
+          </pre>
+          <div className="mt-3 flex gap-2">
+            <Button size="sm" variant="secondary" onClick={() => void copy(clientConfig, 'config')}>
+              {copied === 'config' ? t('mcp.copied') : t('common.copy')}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => window.open('/mcp', '_blank', 'noreferrer')}>
               {t('mcp.docs_link')}
-            </a>
-          </GlassButton>
-        </div>
-      </div>
-      <p className={styles.muted}>{t('mcp.note_keys')}</p>
+            </Button>
+          </div>
+        </CardBody>
+      </Card>
+
+      <p className="text-[13px] text-faint">{t('mcp.note_keys')}</p>
     </section>
   );
 }

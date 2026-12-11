@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { Card } from '@/ui/card';
+import { Button } from '@/ui/button';
 import { copyToClipboard } from '@/utils/clipboard';
 import styles from './McpCard.module.scss';
 

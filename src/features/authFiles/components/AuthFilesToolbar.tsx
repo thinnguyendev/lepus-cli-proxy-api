@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Input } from '@/ui/input';
+import { Select } from '@/ui/select';
+import { LoadingSpinner } from '@/ui/skeleton';
+import { ToggleSwitch } from '@/ui/switch';
 import { IconSearch, IconSlidersHorizontal, IconTrash2 } from '@/components/ui/icons';
 import {
   MAX_CARD_PAGE_SIZE,

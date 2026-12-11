@@ -99,12 +99,12 @@ describe('OAuth editor UI', () => {
     // internal element count of any one control.
     const lastRow = renderMapping({ canRemove: false });
     expect(lastRow.match(/aria-disabled="true"/g)).toHaveLength(1);
-    const lastRowInputs = lastRow.match(/<input[^>]*class="input[^"]*"[^>]*>/g) ?? [];
+    const lastRowInputs = lastRow.match(/<input id="[^"]+-(?:source|alias)"[^>]*>/g) ?? [];
     expect(lastRowInputs.length).toBe(2);
-    for (const input of lastRowInputs) expect(input).not.toContain('disabled');
+    for (const input of lastRowInputs) expect(input).not.toContain('disabled=""');
 
     const disabledRow = renderMapping({ disabled: true });
-    const disabledInputs = disabledRow.match(/<input[^>]*class="input[^"]*"[^>]*>/g) ?? [];
+    const disabledInputs = disabledRow.match(/<input id="[^"]+-(?:source|alias)"[^>]*>/g) ?? [];
     expect(disabledInputs.length).toBe(2);
     for (const input of disabledInputs) expect(input).toContain('disabled=""');
     expect(disabledRow.match(/aria-disabled="true"/g)).toHaveLength(2);

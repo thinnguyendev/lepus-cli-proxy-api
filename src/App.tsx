@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/stores';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { Spinner } from '@/ui/misc';
 import { Outlet, RouterProvider, createHashRouter } from 'react-router-dom';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotificationContainer } from '@/components/common/NotificationContainer';
@@ -17,7 +17,13 @@ function RootShell() {
       .restoreSession()
       .finally(() => setReady(true));
   }, []);
-  if (!ready) return <LoadingSpinner />;
+  if (!ready) {
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <Spinner />
+      </div>
+    );
+  }
   return (
     <>
       <NotificationContainer />

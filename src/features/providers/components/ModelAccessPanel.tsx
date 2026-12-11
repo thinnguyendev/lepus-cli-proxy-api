@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Card } from '@/ui/card';
+import { Button } from '@/ui/button';
+import { Input } from '@/ui/input';
+import { ToggleSwitch } from '@/ui/switch';
 import { useAuthStore } from '@/stores';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useModelsStore } from '@/stores/useModelsStore';

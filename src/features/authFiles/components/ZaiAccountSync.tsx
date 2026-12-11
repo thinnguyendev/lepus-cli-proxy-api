@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/ui/button';
 import { IconRefreshCw } from '@/components/ui/icons';
 import { useAuthStore, useConfigStore } from '@/stores';
 import { accountRoutingApi } from '@/services/api/accountRouting';

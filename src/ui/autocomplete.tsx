@@ -6,7 +6,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { IconChevronDown } from './icons';
 
 interface AutocompleteInputProps {
   label?: string;
@@ -46,14 +45,12 @@ export function AutocompleteInput({
   const normalizedOptions = options.map((opt) =>
     typeof opt === 'string'
       ? { value: opt, label: opt }
-      : { value: opt.value, label: opt.label || opt.value }
+      : { value: opt.value, label: opt.label || opt.value },
   );
 
   const filteredOptions = normalizedOptions.filter((opt) => {
     const v = value.toLowerCase();
-    return (
-      opt.value.toLowerCase().includes(v) || (opt.label && opt.label.toLowerCase().includes(v))
-    );
+    return opt.value.toLowerCase().includes(v) || (opt.label && opt.label.toLowerCase().includes(v));
   });
 
   useEffect(() => {
@@ -79,7 +76,6 @@ export function AutocompleteInput({
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (disabled) return;
-
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!isOpen) {
@@ -98,20 +94,22 @@ export function AutocompleteInput({
         e.preventDefault();
         setIsOpen(false);
       }
-    } else if (e.key === 'Escape') {
-      setIsOpen(false);
-    } else if (e.key === 'Tab') {
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
       setIsOpen(false);
     }
   };
 
   return (
-    <div className={`form-group ${wrapperClassName}`} ref={containerRef} style={wrapperStyle}>
-      {label && <label htmlFor={id}>{label}</label>}
-      <div style={{ position: 'relative' }}>
+    <div className={`flex flex-col gap-1.5 ${wrapperClassName}`} ref={containerRef} style={wrapperStyle}>
+      {label && (
+        <label htmlFor={id} className="text-[13px] font-medium">
+          {label}
+        </label>
+      )}
+      <div className="relative">
         <input
           id={id}
-          className={`input ${className}`.trim()}
+          className={`h-9 w-full rounded-lg border bg-surface pl-3 pr-9 text-[13px] text-foreground outline-none transition-colors placeholder:text-faint focus:border-border-strong disabled:cursor-not-allowed disabled:opacity-50 ${error ? 'border-danger' : 'border-border'} ${className}`.trim()}
           value={value}
           onChange={handleInputChange}
           onFocus={() => setIsOpen(true)}
@@ -119,72 +117,47 @@ export function AutocompleteInput({
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"
-          style={{ paddingRight: 32 }}
         />
         <div
-          style={{
-            position: 'absolute',
-            right: 8,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            display: 'flex',
-            alignItems: 'center',
-            pointerEvents: disabled ? 'none' : 'auto',
-            cursor: 'pointer',
-            height: '100%',
-          }}
+          className={`absolute inset-y-0 right-2 flex items-center ${disabled ? 'pointer-events-none' : 'cursor-pointer'}`}
           onClick={() => !disabled && setIsOpen(!isOpen)}
         >
           {rightElement}
-          <IconChevronDown size={16} style={{ opacity: 0.5, marginLeft: 4 }} />
-        </div>
-
-        {isOpen && filteredOptions.length > 0 && !disabled && (
-          <div
-            className="autocomplete-dropdown"
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 4px)',
-              left: 0,
-              right: 0,
-              zIndex: 1000,
-              backgroundColor: 'var(--bg-secondary)',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-md)',
-              maxHeight: 200,
-              overflowY: 'auto',
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-            }}
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden
+            className="ml-1 size-4 text-faint"
           >
+            <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+        {isOpen && filteredOptions.length > 0 && !disabled && (
+          <div className="absolute inset-x-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-lg border border-border bg-surface shadow-lg">
             {filteredOptions.map((opt, index) => (
-              <div
-                key={`${opt.value}-${index}`}
-                onClick={() => handleSelect(opt.value)}
-                style={{
-                  padding: '8px 12px',
-                  cursor: 'pointer',
-                  backgroundColor:
-                    index === highlightedIndex ? 'var(--bg-tertiary)' : 'transparent',
-                  color: 'var(--text-primary)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  fontSize: '0.9rem',
-                }}
+              <button
+                key={opt.value}
+                type="button"
+                className={`block w-full px-3 py-2 text-left text-[13px] transition-colors ${
+                  index === highlightedIndex ? 'bg-hover' : 'hover:bg-hover/60'
+                }`}
                 onMouseEnter={() => setHighlightedIndex(index)}
+                onClick={() => handleSelect(opt.value)}
               >
-                <span style={{ fontWeight: 500 }}>{opt.value}</span>
-                {opt.label && opt.label !== opt.value && (
-                  <span style={{ fontSize: '0.85em', color: 'var(--text-secondary)' }}>
-                    {opt.label}
-                  </span>
-                )}
-              </div>
+                <span className="font-medium">{opt.value}</span>
+                {opt.label !== opt.value && <span className="ml-2 text-muted">{opt.label}</span>}
+              </button>
             ))}
           </div>
         )}
       </div>
-      {hint && <div className="hint">{hint}</div>}
-      {error && <div className="error-box">{error}</div>}
+      {error ? (
+        <p className="text-xs text-danger">{error}</p>
+      ) : hint ? (
+        <p className="text-xs text-faint">{hint}</p>
+      ) : null}
     </div>
   );
 }

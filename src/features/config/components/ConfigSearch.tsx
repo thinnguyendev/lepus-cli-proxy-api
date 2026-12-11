@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Input } from '@/components/ui/Input';
+import { Input } from '@/ui/input';
 import { IconSearch } from '@/components/ui/icons';
 import { searchConfigFields, type ConfigFieldSearchEntry } from '../searchIndex';
 import styles from './ConfigSearch.module.scss';

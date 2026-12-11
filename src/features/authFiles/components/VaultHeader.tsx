@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { LoadingSpinner } from '@/ui/skeleton';
 import {
   IconFileText,
   IconRefreshCw,

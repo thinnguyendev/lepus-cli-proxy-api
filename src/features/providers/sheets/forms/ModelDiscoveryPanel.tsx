@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconLoader2, IconRefreshCw, IconSearch } from '@/components/ui/icons';
-import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
+import { SelectionCheckbox } from '@/ui/checkbox';
 import type { ModelInfo } from '@/utils/models';
 import styles from './sharedForm.module.scss';
 

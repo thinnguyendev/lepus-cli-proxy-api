@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AutocompleteInput } from '@/components/ui/AutocompleteInput';
-import { Button } from '@/components/ui/Button';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { AutocompleteInput } from '@/ui/autocomplete';
+import { Button } from '@/ui/button';
+import { ToggleSwitch } from '@/ui/switch';
 import { IconTrash2 } from '@/components/ui/icons';
 import type { OAuthModelAliasEntry } from '@/types';
 import styles from './OAuthEditor.module.scss';

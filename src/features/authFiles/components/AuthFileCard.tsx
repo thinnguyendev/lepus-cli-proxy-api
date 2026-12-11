@@ -1,9 +1,9 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Button } from '@/ui/button';
+import { LoadingSpinner } from '@/ui/skeleton';
+import { SelectionCheckbox } from '@/ui/checkbox';
+import { ToggleSwitch } from '@/ui/switch';
 import {
   IconDownload,
   IconInfo,

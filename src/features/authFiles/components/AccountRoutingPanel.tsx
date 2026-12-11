@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal } from '@/components/ui/Modal';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
-import { Select } from '@/components/ui/Select';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Modal } from '@/ui/modal';
+import { Input } from '@/ui/input';
+import { Button } from '@/ui/button';
+import { Select } from '@/ui/select';
+import { ToggleSwitch } from '@/ui/switch';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
 import { accountRoutingApi, type AccountRoutingSettings } from '@/services/api/accountRouting';
 import styles from './AccountRoutingPanel.module.scss';

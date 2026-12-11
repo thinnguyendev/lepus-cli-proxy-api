@@ -1,12 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Input } from '@/components/ui/Input';
-import { Modal } from '@/components/ui/Modal';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Card } from '@/ui/card';
+import { Button } from '@/ui/button';
+import { EmptyState } from '@/ui/empty';
+import { Input } from '@/ui/input';
+import { Modal } from '@/ui/modal';
+import { ToggleSwitch } from '@/ui/switch';
 import { lockScroll, unlockScroll } from '@/components/ui/scrollLock';
 import {
   IconChevronDown,

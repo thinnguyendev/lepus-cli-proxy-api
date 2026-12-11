@@ -1,18 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Collapsible } from '@/components/ui/Collapsible';
 import { formatPercent } from '@/utils/format';
 import { TRAFFIC_BUCKET_MINUTES, type TrafficWindow } from '../types';
 import { axisMax } from '../utils';
-import styles from './ThroughputChart.module.scss';
 
-/** 纵轴刻度条数（含 0），即 TICK_COUNT - 1 个间隔 */
 const TICK_COUNT = 5;
 
-/**
- * 桶时间标签。后端返回的是服务器本地时间字符串（"15:04-15:14"），
- * 优先使用它，而不是用浏览器时钟反推，避免时区不一致。
- */
 function bucketRangeLabel(time: string | undefined, index: number, count: number): string {
   if (time) return time;
   const minutesAgo = (count - index) * TRAFFIC_BUCKET_MINUTES;
@@ -42,7 +35,7 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
         const ratio = 1 - index / (TICK_COUNT - 1);
         return { ratio, value: Math.round(scaleMax * ratio) };
       }),
-    [scaleMax]
+    [scaleMax],
   );
 
   const xAxisTicks = useMemo(() => {
@@ -66,35 +59,34 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
 
   if (buckets.length === 0) {
     return (
-      <div className={styles.placeholder}>
-        <p className={styles.placeholderTitle}>{t('dashboard.traffic_unavailable')}</p>
-        <p className={styles.placeholderHint}>{t('dashboard.traffic_unavailable_hint')}</p>
+      <div className="py-10 text-center">
+        <p className="text-[13px] font-medium">{t('dashboard.traffic_unavailable')}</p>
+        <p className="mt-1 text-xs text-muted">{t('dashboard.traffic_unavailable_hint')}</p>
       </div>
     );
   }
 
   return (
-    <figure className={styles.chart}>
-      {/* 两条序列 → 图例常驻，并直接带上数值（浅色主题下绿色对比度偏低，数值即为补偿） */}
-      <figcaption className={styles.legend}>
-        <span className={styles.legendItem}>
-          <span className={`${styles.legendSwatch} ${styles.swatchSuccess}`} aria-hidden="true" />
+    <figure>
+      <figcaption className="mb-4 flex flex-wrap items-center gap-4 text-[13px] text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block size-2 rounded-full" style={{ background: 'var(--success)' }} aria-hidden="true" />
           {t('stats.success')}
-          <b className={styles.legendValue}>{totalSuccess.toLocaleString()}</b>
+          <b className="font-semibold text-foreground">{totalSuccess.toLocaleString()}</b>
         </span>
-        <span className={styles.legendItem}>
-          <span className={`${styles.legendSwatch} ${styles.swatchFailure}`} aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block size-2 rounded-full" style={{ background: 'var(--danger)' }} aria-hidden="true" />
           {t('stats.failure')}
-          <b className={styles.legendValue}>{totalFailure.toLocaleString()}</b>
+          <b className="font-semibold text-foreground">{totalFailure.toLocaleString()}</b>
         </span>
       </figcaption>
 
-      <div className={styles.plot}>
-        <div className={styles.yAxis} aria-hidden="true">
+      <div className="flex">
+        <div className="relative mr-2 w-9 shrink-0" aria-hidden="true">
           {ticks.map((tick) => (
             <span
               key={tick.ratio}
-              className={styles.yTick}
+              className="absolute right-0 -translate-y-1/2 text-[10px] text-faint"
               style={{ top: `${(1 - tick.ratio) * 100}%` }}
             >
               {tick.value.toLocaleString()}
@@ -102,19 +94,19 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
           ))}
         </div>
 
-        <div className={styles.canvas}>
-          <div className={styles.gridlines} aria-hidden="true">
+        <div className="relative h-44 min-w-0 flex-1">
+          <div aria-hidden="true">
             {ticks.map((tick) => (
               <span
                 key={tick.ratio}
-                className={styles.gridline}
+                className="absolute left-0 right-0 border-t border-border/60"
                 style={{ top: `${(1 - tick.ratio) * 100}%` }}
               />
             ))}
           </div>
 
           <div
-            className={styles.columns}
+            className="absolute inset-0 flex items-end gap-[2px]"
             role="img"
             aria-label={summary}
             onMouseLeave={() => setActiveIndex(null)}
@@ -123,59 +115,49 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
               const bucketTotal = bucket.success + bucket.failed;
               const successHeight = (bucket.success / scaleMax) * 100;
               const failureHeight = (bucket.failed / scaleMax) * 100;
-              const hasBoth = bucket.success > 0 && bucket.failed > 0;
-              /* 级差按桶数归一化：不管窗口多长，整波入场都收在 360ms 内 */
-              const barDelayMs =
-                buckets.length > 1 ? Math.round((index / (buckets.length - 1)) * 360) : 0;
 
               return (
                 <div
                   key={bucket.time ?? index}
-                  className={`${styles.column} ${activeIndex === index ? styles.columnActive : ''}`}
+                  className={`relative flex h-full min-w-1 flex-1 cursor-pointer flex-col-reverse items-stretch justify-start rounded-sm transition-opacity ${
+                    activeIndex === index ? 'opacity-100' : 'opacity-80 hover:opacity-100'
+                  }`}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => setActiveIndex((current) => (current === index ? null : index))}
                 >
-                  {/* 峰值直标放在 scaleY 容器之外，避免入场时被一起挤压 */}
                   {index === peakIndex && peakTotal > 0 && (
                     <span
-                      className={styles.peakLabel}
+                      className="absolute left-1/2 -translate-x-1/2 text-[10px] font-medium text-muted"
                       style={{ bottom: `${Math.min(100, (bucketTotal / scaleMax) * 100)}%` }}
                     >
                       {peakTotal.toLocaleString()}
                     </span>
                   )}
-                  <div
-                    className={styles.stack}
-                    style={{ '--bar-delay': `${barDelayMs}ms` } as React.CSSProperties}
-                  >
-                    {bucket.failed > 0 && (
-                      <span
-                        className={`${styles.segment} ${styles.segmentFailure} ${
-                          hasBoth ? styles.segmentGap : ''
-                        }`}
-                        style={{ height: `${failureHeight}%` }}
-                      />
-                    )}
-                    {bucket.success > 0 && (
-                      <span
-                        className={`${styles.segment} ${styles.segmentSuccess} ${
-                          bucket.failed > 0 ? styles.segmentSquareTop : ''
-                        }`}
-                        style={{ height: `${successHeight}%` }}
-                      />
-                    )}
-                    {bucketTotal === 0 && <span className={styles.idleTick} />}
-                  </div>
+                  {bucket.success > 0 && (
+                    <span
+                      className="w-full"
+                      style={{ height: `${successHeight}%`, background: 'var(--success)', borderRadius: bucket.failed > 0 ? '0' : '2px 2px 0 0' }}
+                    />
+                  )}
+                  {bucket.failed > 0 && (
+                    <span
+                      className="w-full rounded-t-sm"
+                      style={{ height: `${failureHeight}%`, background: 'var(--danger)' }}
+                    />
+                  )}
+                  {bucketTotal === 0 && <span className="h-px w-full bg-border-strong" />}
                 </div>
               );
             })}
           </div>
 
-          {total === 0 && <p className={styles.noRequests}>{t('status_bar.no_requests')}</p>}
+          {total === 0 && (
+            <p className="absolute inset-0 grid place-items-center text-[13px] text-faint">{t('status_bar.no_requests')}</p>
+          )}
 
           {activeBucket && (
             <div
-              className={styles.tooltip}
+              className="absolute top-0 z-10 flex min-w-28 flex-col gap-1 rounded-lg border border-border bg-background px-3 py-2 text-[11px] shadow-lg"
               style={{
                 left: `${((activeIndex! + 0.5) / buckets.length) * 100}%`,
                 transform:
@@ -187,40 +169,30 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
               }}
               role="status"
             >
-              <span className={styles.tooltipTime}>
-                {bucketRangeLabel(activeBucket.time, activeIndex!, buckets.length)}
-              </span>
-              <span className={styles.tooltipRow}>
-                <span
-                  className={`${styles.legendSwatch} ${styles.swatchSuccess}`}
-                  aria-hidden="true"
-                />
+              <span className="font-medium">{bucketRangeLabel(activeBucket.time, activeIndex!, buckets.length)}</span>
+              <span className="inline-flex items-center gap-1.5 text-muted">
+                <span className="inline-block size-1.5 rounded-full" style={{ background: 'var(--success)' }} aria-hidden="true" />
                 {t('stats.success')}
-                <b>{activeBucket.success.toLocaleString()}</b>
+                <b className="ml-auto text-foreground">{activeBucket.success.toLocaleString()}</b>
               </span>
-              <span className={styles.tooltipRow}>
-                <span
-                  className={`${styles.legendSwatch} ${styles.swatchFailure}`}
-                  aria-hidden="true"
-                />
+              <span className="inline-flex items-center gap-1.5 text-muted">
+                <span className="inline-block size-1.5 rounded-full" style={{ background: 'var(--danger)' }} aria-hidden="true" />
                 {t('stats.failure')}
-                <b>{activeBucket.failed.toLocaleString()}</b>
+                <b className="ml-auto text-foreground">{activeBucket.failed.toLocaleString()}</b>
               </span>
-              <span className={styles.tooltipRate}>
-                {activeTotal > 0
-                  ? formatPercent((activeBucket.success / activeTotal) * 100)
-                  : t('status_bar.no_requests')}
+              <span className="text-faint">
+                {activeTotal > 0 ? formatPercent((activeBucket.success / activeTotal) * 100) : t('status_bar.no_requests')}
               </span>
             </div>
           )}
         </div>
       </div>
 
-      <div className={styles.xAxis} aria-hidden="true">
+      <div className="relative ml-11 mt-1 h-4" aria-hidden="true">
         {xAxisTicks.map((tick) => (
           <span
             key={tick.index}
-            className={styles.xTick}
+            className="absolute -translate-x-1/2 text-[10px] text-faint"
             style={{ left: `${((tick.index + 0.5) / buckets.length) * 100}%` }}
           >
             {tick.label}
@@ -228,33 +200,34 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
         ))}
       </div>
 
-      <Collapsible className={styles.tableToggle} label={t('dashboard.traffic_table')}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">{t('dashboard.traffic_table_window')}</th>
-              <th scope="col">{t('stats.success')}</th>
-              <th scope="col">{t('stats.failure')}</th>
-              <th scope="col">{t('dashboard.success_rate')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {buckets.map((bucket, index) => {
-              const bucketTotal = bucket.success + bucket.failed;
-              return (
-                <tr key={bucket.time ?? index}>
-                  <th scope="row">{bucketRangeLabel(bucket.time, index, buckets.length)}</th>
-                  <td>{bucket.success.toLocaleString()}</td>
-                  <td>{bucket.failed.toLocaleString()}</td>
-                  <td>
-                    {bucketTotal > 0 ? formatPercent((bucket.success / bucketTotal) * 100) : '—'}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Collapsible>
+      <details className="mt-3">
+        <summary className="cursor-pointer text-[13px] text-muted hover:text-foreground">{t('dashboard.traffic_table')}</summary>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full border-collapse text-[13px]">
+            <thead>
+              <tr className="border-b border-border text-left text-xs text-faint">
+                <th scope="col" className="py-2 pr-3 font-medium">{t('dashboard.traffic_table_window')}</th>
+                <th scope="col" className="py-2 pr-3 font-medium">{t('stats.success')}</th>
+                <th scope="col" className="py-2 pr-3 font-medium">{t('stats.failure')}</th>
+                <th scope="col" className="py-2 font-medium">{t('dashboard.success_rate')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {buckets.map((bucket, index) => {
+                const bucketTotal = bucket.success + bucket.failed;
+                return (
+                  <tr key={bucket.time ?? index} className="border-b border-border/50">
+                    <th scope="row" className="py-1.5 pr-3 font-normal">{bucketRangeLabel(bucket.time, index, buckets.length)}</th>
+                    <td className="py-1.5 pr-3">{bucket.success.toLocaleString()}</td>
+                    <td className="py-1.5 pr-3">{bucket.failed.toLocaleString()}</td>
+                    <td className="py-1.5">{bucketTotal > 0 ? formatPercent((bucket.success / bucketTotal) * 100) : '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </figure>
   );
 }

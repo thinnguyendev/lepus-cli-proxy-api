@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Collapsible } from '@/components/ui/Collapsible';
-import { Select } from '@/components/ui/Select';
+import { Collapsible } from '@/ui/collapsible';
+import { Select } from '@/ui/select';
 import {
   IconAlertTriangle,
   IconChevronDown,

@@ -1,44 +1,42 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  IconBot,
-  IconFileText,
-  IconSidebarConfig,
-  IconSidebarLogs,
-  IconSidebarQuota,
-  IconSidebarSystem,
-} from '@/components/ui/icons';
 import { useAuthStore } from '@/stores';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
-import {
-  formatCompactNumber,
-  formatDateTimeValue,
-  formatDateValue,
-  formatPercent,
-} from '@/utils/format';
+import { formatCompactNumber, formatDateTimeValue, formatDateValue, formatPercent } from '@/utils/format';
 import { useDashboardOverview } from './hooks/useDashboardOverview';
 import { LiveWire } from './components/LiveWire';
 import { Meter } from './components/Meter';
 import { Sparkline } from './components/Sparkline';
 import { ThroughputChart } from './components/ThroughputChart';
-import { useCountUp, useRevealGroup, useRevealOnScroll } from '@/hooks/motion';
+import { useCountUp } from '@/hooks/motion';
 import { providerLabel, splitWindowMinutes, toneForSuccessRate, type MeterTone } from './utils';
-import styles from './dashboard.module.scss';
+import { Card, CardBody, CardHeader } from '@/ui/card';
 
 const DASH = '—';
 
-/** KPI 卡左上角色签：有语义色调的卡用状态色，其余保持中性 */
-const TILE_ACCENTS: Record<MeterTone, string> = {
-  good: 'var(--viz-success)',
-  warning: 'var(--amber-color)',
-  critical: 'var(--viz-failure)',
-  idle: 'var(--text-quaternary)',
+const TONE_COLORS: Record<MeterTone, string> = {
+  good: 'var(--success)',
+  warning: 'var(--warning)',
+  critical: 'var(--danger)',
+  idle: 'var(--faint)',
 };
 
-/** 大数字：六位以内用千分位，再往上压缩，避免撑破排版 */
 const formatHeadline = (value: number): string =>
   value < 100_000 ? value.toLocaleString() : formatCompactNumber(value);
+
+function Section({ eyebrow, title, description, children }: { eyebrow: string; title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <section className="mb-8">
+      <header className="mb-3">
+        <p className="text-[11px] font-medium uppercase tracking-wider text-faint">{eyebrow}</p>
+        <h2 className="mt-0.5 text-[15px] font-semibold">{title}</h2>
+        {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
+      </header>
+      {children}
+    </section>
+  );
+}
 
 export function DashboardPage() {
   const { t, i18n } = useTranslation();
@@ -49,16 +47,6 @@ export function DashboardPage() {
     useDashboardOverview();
 
   useHeaderRefresh(refresh, connected);
-
-  /* Hero 与静态网格走分组级联；异步内容区（图表/供应商）保持整块 reveal */
-  const heroRef = useRevealGroup<HTMLElement>();
-  const statsRef = useRevealGroup<HTMLElement>(0.12);
-  const usageRef = useRevealOnScroll<HTMLElement>();
-  const trafficRef = useRevealOnScroll<HTMLElement>();
-  const fleetRef = useRevealOnScroll<HTMLElement>();
-  const modelsRef = useRevealOnScroll<HTMLElement>();
-  const detailRef = useRevealGroup<HTMLElement>();
-  const ctaRef = useRevealGroup<HTMLElement>();
 
   const animatedTotal = useCountUp(traffic.total, connected);
 
@@ -72,16 +60,14 @@ export function DashboardPage() {
 
   const heroSparkPoints = useMemo(
     () => traffic.buckets.map((bucket) => bucket.success + bucket.failed),
-    [traffic.buckets]
+    [traffic.buckets],
   );
 
   const routingStrategy = useMemo(() => {
     const raw = config?.routingStrategy?.trim() ?? '';
     if (!raw) return DASH;
     if (raw === 'round-robin') return t('basic_settings.routing_strategy_round_robin');
-    if (raw === 'weighted-round-robin') {
-      return t('basic_settings.routing_strategy_weighted_round_robin');
-    }
+    if (raw === 'weighted-round-robin') return t('basic_settings.routing_strategy_weighted_round_robin');
     if (raw === 'fill-first') return t('basic_settings.routing_strategy_fill_first');
     return raw;
   }, [config?.routingStrategy, t]);
@@ -89,15 +75,14 @@ export function DashboardPage() {
   const unknownProviderLabel = t('dashboard.provider_unknown');
   const successRateTone = toneForSuccessRate(traffic.successRate);
 
-  /** 标题是算出来的判词，不是写死的口号；句尾句号充当状态灯 */
   const verdict = useMemo(() => {
     if (!connected) {
       return connectionStatus === 'connecting'
-        ? { key: 'hero_verdict_connecting', accent: 'var(--amber-color)' }
-        : { key: 'hero_verdict_offline', accent: 'var(--text-quaternary)' };
+        ? { key: 'hero_verdict_connecting', accent: 'var(--warning)' }
+        : { key: 'hero_verdict_offline', accent: 'var(--faint)' };
     }
     if (traffic.total === 0 || traffic.successRate === null) {
-      return { key: 'hero_verdict_idle', accent: 'var(--text-quaternary)' };
+      return { key: 'hero_verdict_idle', accent: 'var(--faint)' };
     }
     const keyByTone: Record<MeterTone, string> = {
       good: 'hero_verdict_good',
@@ -105,18 +90,13 @@ export function DashboardPage() {
       critical: 'hero_verdict_critical',
       idle: 'hero_verdict_idle',
     };
-    return { key: keyByTone[successRateTone], accent: TILE_ACCENTS[successRateTone] };
+    return { key: keyByTone[successRateTone], accent: TONE_COLORS[successRateTone] };
   }, [connected, connectionStatus, traffic.total, traffic.successRate, successRateTone]);
 
-  /* 句号状态灯只在「有活着的流量」时呼吸；离线/静默时保持安静 */
   const heroAlive = connected && traffic.total > 0;
 
   const connectionLabel = t(
-    connectionStatus === 'connected'
-      ? 'common.connected'
-      : connectionStatus === 'connecting'
-        ? 'common.connecting'
-        : 'common.disconnected'
+    connectionStatus === 'connected' ? 'common.connected' : connectionStatus === 'connecting' ? 'common.connecting' : 'common.disconnected',
   );
   const versionLabel = serverVersion ? `v${serverVersion.trim().replace(/^[vV]+/, '')}` : null;
   const heroMetaLine = [versionLabel, connectionLabel].filter(Boolean).join(' · ');
@@ -126,11 +106,7 @@ export function DashboardPage() {
   const usageModalities = usageStats?.modalities ?? null;
   const textModality = usageModalities?.text ?? null;
   const imageModality = usageModalities?.image ?? null;
-  const modalityTokenMax = Math.max(
-    textModality?.tokens.total ?? 0,
-    imageModality?.tokens.total ?? 0,
-    1
-  );
+  const modalityTokenMax = Math.max(textModality?.tokens.total ?? 0, imageModality?.tokens.total ?? 0, 1);
   const topUsageModels = usageStats?.models ?? [];
 
   const statTiles = [
@@ -140,7 +116,7 @@ export function DashboardPage() {
       value: traffic.successRate === null ? DASH : formatPercent(traffic.successRate),
       hint: t('dashboard.stat_success_hint', { total: traffic.total.toLocaleString() }),
       meter: traffic.successRate,
-      tone: successRateTone,
+      tone: successRateTone as MeterTone | undefined,
     },
     {
       key: 'credentials',
@@ -152,10 +128,7 @@ export function DashboardPage() {
             disabled: credentials.disabled + credentials.unavailable,
           })
         : t('dashboard.stat_credentials_empty'),
-      meter:
-        credentials && credentials.total > 0
-          ? (credentials.active / credentials.total) * 100
-          : null,
+      meter: credentials && credentials.total > 0 ? (credentials.active / credentials.total) * 100 : null,
       tone: undefined,
     },
     {
@@ -179,15 +152,9 @@ export function DashboardPage() {
   const runtimeRows: Array<{ label: string; value: string; mono?: boolean }> = [
     { label: t('dashboard.runtime_routing'), value: routingStrategy },
     { label: t('dashboard.runtime_retry'), value: String(config?.requestRetry ?? 0) },
-    {
-      label: t('dashboard.runtime_management_keys'),
-      value: counts.managementKeys === null ? DASH : String(counts.managementKeys),
-    },
+    { label: t('dashboard.runtime_management_keys'), value: counts.managementKeys === null ? DASH : String(counts.managementKeys) },
     { label: t('dashboard.runtime_version'), value: serverVersion?.trim() || DASH },
-    {
-      label: t('dashboard.runtime_build'),
-      value: formatDateValue(serverBuildDate, i18n.language) || DASH,
-    },
+    { label: t('dashboard.runtime_build'), value: formatDateValue(serverBuildDate, i18n.language) || DASH },
     { label: t('dashboard.runtime_proxy'), value: config?.proxyUrl?.trim() || DASH, mono: true },
   ];
 
@@ -201,532 +168,344 @@ export function DashboardPage() {
       ]
     : [];
 
-  const ctaCards = [
-    {
-      to: '/ai-providers',
-      icon: <IconBot size={20} />,
-      title: t('nav.ai_providers'),
-      description: t('dashboard.cta_providers_desc'),
-    },
-    {
-      to: '/auth-files',
-      icon: <IconFileText size={20} />,
-      title: t('nav.auth_files'),
-      description: t('dashboard.cta_auth_files_desc'),
-    },
-    {
-      to: '/config',
-      icon: <IconSidebarConfig size={20} />,
-      title: t('nav.config_management'),
-      description: t('dashboard.cta_config_desc'),
-    },
-    {
-      to: '/quota',
-      icon: <IconSidebarQuota size={20} />,
-      title: t('nav.quota_management'),
-      description: t('dashboard.cta_quota_desc'),
-    },
-    {
-      to: '/logs',
-      icon: <IconSidebarLogs size={20} />,
-      title: t('nav.logs'),
-      description: t('dashboard.cta_logs_desc'),
-    },
-    {
-      to: '/system',
-      icon: <IconSidebarSystem size={20} />,
-      title: t('nav.system_info'),
-      description: t('dashboard.cta_system_desc'),
-    },
-  ];
-
   return (
-    <div className={styles.page}>
-      <div className={styles.ambient} aria-hidden="true">
-        <span className={styles.washTop} />
-        <span className={styles.gridWash} />
-      </div>
-
-      {/* ---------- Hero ---------- */}
-      <section className={styles.hero} ref={heroRef}>
-        <div className={styles.heroCopy}>
-          <h1 className={styles.heroTitle} data-reveal>
+    <div>
+      {/* Hero */}
+      <section className="mb-8 grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div>
+          <h1 className="text-2xl font-semibold leading-8">
             {t(`dashboard.${verdict.key}`)}
-            <span
-              className={`${styles.heroPeriod} ${heroAlive ? styles.heroPeriodLive : ''}`}
-              style={{ color: verdict.accent }}
-            >
+            <span style={{ color: verdict.accent }} className={heroAlive ? 'animate-pulse' : ''}>
               {t('dashboard.hero_period')}
             </span>
           </h1>
-          <p className={styles.heroMeta} data-reveal>
-            {heroMetaLine}
-          </p>
-          <div className={styles.heroActions} data-reveal>
-            <Link to="/ai-providers" className={styles.primaryAction}>
+          <p className="mt-1 text-[13px] text-muted">{heroMetaLine}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link
+              to="/ai-providers"
+              className="inline-flex h-10 items-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-85"
+            >
               {t('dashboard.cta_manage_providers')}
             </Link>
-            <Link to="/logs" className={styles.ghostAction}>
-              {t('dashboard.cta_inspect_logs')}{' '}
-              <span className={styles.linkArrow} aria-hidden="true">
-                →
-              </span>
+            <Link
+              to="/logs"
+              className="inline-flex h-10 items-center rounded-lg border border-border px-5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
+            >
+              {t('dashboard.cta_inspect_logs')} →
             </Link>
           </div>
         </div>
 
-        <div className={styles.heroPanel} data-reveal="scale">
-          <div className={styles.heroPanelTop}>
-            <span className={styles.heroPanelLabel}>{t('dashboard.hero_requests_label')}</span>
-            {connected && (
-              <span className={styles.liveBadge}>
-                <i className={styles.liveDot} aria-hidden="true" />
-                {t('dashboard.hero_live')}
+        <Card className="overflow-hidden">
+          <CardBody className="py-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-faint">
+                {t('dashboard.hero_requests_label')}
               </span>
-            )}
-          </div>
-          <strong className={styles.heroFigure}>
-            {connected ? formatHeadline(animatedTotal) : DASH}
-          </strong>
-          <span className={styles.heroPanelMeta}>
-            {t('dashboard.hero_window_meta', { window: windowLabel })}
-          </span>
-          {traffic.total > 0 && (
-            <div className={styles.ratioBar} aria-hidden="true">
-              {traffic.totalSuccess > 0 && (
-                <span
-                  className={`${styles.ratioSegment} ${styles.splitSuccess}`}
-                  style={{ flexGrow: traffic.totalSuccess }}
-                />
-              )}
-              {traffic.totalFailure > 0 && (
-                <span
-                  className={`${styles.ratioSegment} ${styles.splitFailure}`}
-                  style={{ flexGrow: traffic.totalFailure }}
-                />
+              {connected && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-success">
+                  <i className="size-1.5 animate-pulse rounded-full bg-success" aria-hidden="true" />
+                  {t('dashboard.hero_live')}
+                </span>
               )}
             </div>
-          )}
-          <div className={styles.heroSplit}>
-            <span className={styles.heroSplitItem}>
-              <i className={`${styles.splitSwatch} ${styles.splitSuccess}`} aria-hidden="true" />
-              {t('stats.success')}
-              <b>{traffic.totalSuccess.toLocaleString()}</b>
-            </span>
-            <span className={styles.heroSplitItem}>
-              <i className={`${styles.splitSwatch} ${styles.splitFailure}`} aria-hidden="true" />
-              {t('stats.failure')}
-              <b>{traffic.totalFailure.toLocaleString()}</b>
-            </span>
-          </div>
-        </div>
-
-        <div className={styles.heroWire}>
-          <LiveWire
-            points={heroSparkPoints}
-            ariaLabel={t('dashboard.hero_spark_label', { window: windowLabel })}
-          />
-        </div>
+            <strong className="mt-1 block text-3xl font-semibold tabular-nums">
+              {connected ? formatHeadline(animatedTotal) : DASH}
+            </strong>
+            <span className="text-xs text-faint">{t('dashboard.hero_window_meta', { window: windowLabel })}</span>
+            {traffic.total > 0 && (
+              <div className="mt-3 flex h-1 overflow-hidden rounded-full" aria-hidden="true">
+                {traffic.totalSuccess > 0 && <span style={{ flexGrow: traffic.totalSuccess, background: 'var(--success)' }} />}
+                {traffic.totalFailure > 0 && <span style={{ flexGrow: traffic.totalFailure, background: 'var(--danger)' }} />}
+              </div>
+            )}
+            <div className="mt-2 flex gap-4 text-xs text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <i className="size-1.5 rounded-full" style={{ background: 'var(--success)' }} aria-hidden="true" />
+                {t('stats.success')} <b className="text-foreground">{traffic.totalSuccess.toLocaleString()}</b>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <i className="size-1.5 rounded-full" style={{ background: 'var(--danger)' }} aria-hidden="true" />
+                {t('stats.failure')} <b className="text-foreground">{traffic.totalFailure.toLocaleString()}</b>
+              </span>
+            </div>
+            <LiveWire points={heroSparkPoints} ariaLabel={t('dashboard.hero_spark_label', { window: windowLabel })} className="mt-3" />
+          </CardBody>
+        </Card>
       </section>
 
-      {/* ---------- KPI ---------- */}
-      <section className={styles.statsRow} ref={statsRef} aria-label={t('dashboard.stats_aria')}>
+      {/* KPI tiles */}
+      <section className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label={t('dashboard.stats_aria')}>
         {statTiles.map((tile) => (
-          <article
-            key={tile.key}
-            className={styles.statTile}
-            data-reveal
-            style={
-              {
-                '--tile-accent': tile.tone ? TILE_ACCENTS[tile.tone] : 'var(--border-hover)',
-              } as React.CSSProperties
-            }
-          >
-            <span className={styles.statLabel}>{tile.label}</span>
-            <strong className={styles.statValue}>{tile.value}</strong>
-            {tile.meter !== null && tile.meter !== undefined && (
-              <Meter
-                value={tile.meter}
-                tone={tile.tone}
-                ariaLabel={tile.label}
-                className={styles.statMeter}
-              />
-            )}
-            <span className={styles.statHint}>{tile.hint}</span>
-          </article>
+          <Card key={tile.key}>
+            <CardBody className="py-3.5">
+              <span className="text-xs text-muted">{tile.label}</span>
+              <strong className="mt-0.5 block text-xl font-semibold tabular-nums">{tile.value}</strong>
+              {tile.meter !== null && tile.meter !== undefined && (
+                <Meter value={tile.meter} tone={tile.tone} ariaLabel={tile.label} className="mt-2" />
+              )}
+              <span className="mt-1.5 block text-[11px] leading-4 text-faint">{tile.hint}</span>
+            </CardBody>
+          </Card>
         ))}
       </section>
 
-      {/* ---------- Token usage ---------- */}
-      <section className={styles.section} ref={usageRef}>
-        <header className={styles.sectionHead}>
-          <span className={styles.eyebrow}>{t('dashboard.usage_eyebrow')}</span>
-          <h2 className={styles.sectionTitle}>{t('dashboard.usage_title')}</h2>
-          <p className={styles.sectionDescription}>
-            {t('dashboard.usage_description')}
-            {usageStats?.started_at
-              ? ` · ${t('dashboard.usage_since', {
-                  time: formatDateTimeValue(usageStats.started_at, i18n.language),
-                })}`
-              : ''}
-          </p>
-        </header>
-        <div className={styles.panel}>
-          {!usageStats ? (
-            <p className={styles.emptyNote}>{t('dashboard.usage_empty')}</p>
-          ) : !usageEnabled ? (
-            <p className={styles.emptyNote}>{t('dashboard.usage_disabled')}</p>
-          ) : usageStats.requests === 0 ? (
-            <p className={styles.emptyNote}>{t('dashboard.usage_no_requests')}</p>
-          ) : (
-            <>
-              <div className={styles.usageHero}>
-                <div className={styles.usageHeroMain}>
-                  <span className={styles.usageHeroLabel}>
-                    {t('dashboard.usage_total_label')}
-                  </span>
-                  <strong className={styles.usageHeroValue}>
-                    {formatCompactNumber(usageTokens?.total ?? 0)}
-                  </strong>
-                  <span className={styles.usageHeroMeta}>
-                    {t('dashboard.usage_requests_meta', {
-                      total: usageStats.requests.toLocaleString(),
-                      success: usageStats.success.toLocaleString(),
-                      failed: usageStats.failed.toLocaleString(),
-                    })}
-                  </span>
-                </div>
-                <ul className={styles.usageTiles}>
-                  {(
-                    [
-                      ['input', usageTokens?.input ?? 0],
-                      ['output', usageTokens?.output ?? 0],
-                      ['reasoning', usageTokens?.reasoning ?? 0],
-                      ['cached', usageTokens?.cached ?? 0],
-                    ] as const
-                  ).map(([key, value]) => (
-                    <li key={key} className={styles.usageTile}>
-                      <span className={styles.usageTileLabel}>
-                        {t(`dashboard.usage_${key}`)}
-                      </span>
-                      <strong className={styles.usageTileValue}>
-                        {formatCompactNumber(value)}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className={styles.modalityBlock}>
-                <span className={styles.typeBreakdownLabel}>
-                  {t('dashboard.usage_by_modality')}
-                </span>
-                <ul className={styles.modalityList}>
-                  {(
-                    [
-                      ['text', textModality],
-                      ['image', imageModality],
-                    ] as const
-                  ).map(([key, bucket]) => (
-                    <li key={key} className={styles.modalityRow}>
-                      <span className={styles.modalityName}>
-                        {t(`dashboard.usage_modality_${key}`)}
-                      </span>
-                      <span className={styles.modalityBarTrack} aria-hidden="true">
-                        <span
-                          className={`${styles.modalityBarFill} ${
-                            key === 'image' ? styles.modalityBarImage : styles.modalityBarText
-                          }`}
-                          style={{
-                            width: `${Math.max(
-                              2,
-                              ((bucket?.tokens.total ?? 0) / modalityTokenMax) * 100
-                            )}%`,
-                          }}
-                        />
-                      </span>
-                      <span className={styles.modalityNumbers}>
-                        <b>{formatCompactNumber(bucket?.tokens.total ?? 0)}</b>
-                        <i>
-                          {t('dashboard.usage_modality_requests', {
-                            count: (bucket?.requests ?? 0).toLocaleString(),
-                          })}
-                        </i>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {topUsageModels.length > 0 && (
-                <div className={styles.typeBreakdown}>
-                  <span className={styles.typeBreakdownLabel}>
-                    {t('dashboard.usage_top_models')}
-                  </span>
-                  <ul className={styles.typeList}>
-                    {topUsageModels.map((model) => (
-                      <li key={model.name} className={styles.typeChip} title={model.name}>
-                        {model.name}
-                        <b>{formatCompactNumber(model.tokens)}</b>
+      {/* Token usage */}
+      <Section
+        eyebrow={t('dashboard.usage_eyebrow')}
+        title={t('dashboard.usage_title')}
+        description={
+          t('dashboard.usage_description') +
+          (usageStats?.started_at ? ` · ${t('dashboard.usage_since', { time: formatDateTimeValue(usageStats.started_at, i18n.language) })}` : '')
+        }
+      >
+        <Card>
+          <CardBody>
+            {!usageStats ? (
+              <p className="py-6 text-center text-[13px] text-faint">{t('dashboard.usage_empty')}</p>
+            ) : !usageEnabled ? (
+              <p className="py-6 text-center text-[13px] text-faint">{t('dashboard.usage_disabled')}</p>
+            ) : usageStats.requests === 0 ? (
+              <p className="py-6 text-center text-[13px] text-faint">{t('dashboard.usage_no_requests')}</p>
+            ) : (
+              <>
+                <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
+                  <div>
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-faint">{t('dashboard.usage_total_label')}</span>
+                    <strong className="mt-1 block text-2xl font-semibold tabular-nums">{formatCompactNumber(usageTokens?.total ?? 0)}</strong>
+                    <span className="mt-1 block text-xs text-faint">
+                      {t('dashboard.usage_requests_meta', {
+                        total: usageStats.requests.toLocaleString(),
+                        success: usageStats.success.toLocaleString(),
+                        failed: usageStats.failed.toLocaleString(),
+                      })}
+                    </span>
+                  </div>
+                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {(
+                      [
+                        ['input', usageTokens?.input ?? 0],
+                        ['output', usageTokens?.output ?? 0],
+                        ['reasoning', usageTokens?.reasoning ?? 0],
+                        ['cached', usageTokens?.cached ?? 0],
+                      ] as const
+                    ).map(([key, value]) => (
+                      <li key={key} className="rounded-lg border border-border px-3 py-2.5">
+                        <span className="text-[11px] text-faint">{t(`dashboard.usage_${key}`)}</span>
+                        <strong className="block text-lg font-semibold tabular-nums">{formatCompactNumber(value)}</strong>
                       </li>
                     ))}
                   </ul>
                 </div>
-              )}
-            </>
-          )}
-        </div>
-      </section>
 
-      {/* ---------- Traffic ---------- */}
-      <section className={styles.section} ref={trafficRef}>
-        <header className={styles.sectionHead}>
-          <span className={styles.eyebrow}>{t('dashboard.traffic_eyebrow')}</span>
-          <h2 className={styles.sectionTitle}>{t('dashboard.traffic_title')}</h2>
-          <p className={styles.sectionDescription}>
-            {t('dashboard.traffic_description', { window: windowLabel })}
-          </p>
-        </header>
-        <div className={styles.panel}>
-          <ThroughputChart traffic={traffic} />
-        </div>
-      </section>
+                <div className="mt-5">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-faint">{t('dashboard.usage_by_modality')}</span>
+                  <ul className="mt-2 flex flex-col gap-2">
+                    {(
+                      [
+                        ['text', textModality],
+                        ['image', imageModality],
+                      ] as const
+                    ).map(([key, bucket]) => (
+                      <li key={key} className="flex items-center gap-3">
+                        <span className="w-12 shrink-0 text-[13px] text-muted">{t(`dashboard.usage_modality_${key}`)}</span>
+                        <span className="h-1.5 min-w-4 flex-1 overflow-hidden rounded-full bg-border" aria-hidden="true">
+                          <span
+                            className="block h-full rounded-full"
+                            style={{
+                              width: `${Math.max(2, ((bucket?.tokens.total ?? 0) / modalityTokenMax) * 100)}%`,
+                              background: key === 'image' ? 'var(--info)' : 'var(--fg)',
+                            }}
+                          />
+                        </span>
+                        <span className="shrink-0 text-[13px] tabular-nums">
+                          <b className="font-semibold">{formatCompactNumber(bucket?.tokens.total ?? 0)}</b>
+                          <i className="ml-1.5 not-italic text-faint">
+                            {t('dashboard.usage_modality_requests', { count: (bucket?.requests ?? 0).toLocaleString() })}
+                          </i>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-      {/* ---------- Provider fleet ---------- */}
-      <section className={styles.section} ref={fleetRef}>
-        <header className={styles.sectionHead}>
-          <span className={styles.eyebrow}>{t('dashboard.fleet_eyebrow')}</span>
-          <h2 className={styles.sectionTitle}>{t('dashboard.fleet_title')}</h2>
-          <p className={styles.sectionDescription}>{t('dashboard.fleet_description')}</p>
-        </header>
-        <div className={styles.panel}>
+                {topUsageModels.length > 0 && (
+                  <div className="mt-5">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-faint">{t('dashboard.usage_top_models')}</span>
+                    <ul className="mt-2 flex flex-wrap gap-1.5">
+                      {topUsageModels.map((model) => (
+                        <li key={model.name} title={model.name} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">
+                          {model.name} <b className="font-semibold text-foreground">{formatCompactNumber(model.tokens)}</b>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </CardBody>
+        </Card>
+      </Section>
+
+      {/* Traffic */}
+      <Section eyebrow={t('dashboard.traffic_eyebrow')} title={t('dashboard.traffic_title')} description={t('dashboard.traffic_description', { window: windowLabel })}>
+        <Card>
+          <CardBody>
+            <ThroughputChart traffic={traffic} />
+          </CardBody>
+        </Card>
+      </Section>
+
+      {/* Provider fleet */}
+      <Section eyebrow={t('dashboard.fleet_eyebrow')} title={t('dashboard.fleet_title')} description={t('dashboard.fleet_description')}>
+        <Card>
           {providers.length === 0 ? (
-            <p className={styles.emptyNote}>{t('dashboard.fleet_empty')}</p>
+            <CardBody>
+              <p className="py-6 text-center text-[13px] text-faint">{t('dashboard.fleet_empty')}</p>
+            </CardBody>
           ) : (
-            <ul className={styles.fleetList}>
-              {providers.map((provider, index) => (
-                <li key={provider.id} className={styles.fleetRow}>
-                  <span className={styles.fleetRank} aria-hidden="true">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <div className={styles.fleetIdentity}>
-                    <span className={styles.fleetName}>
-                      {providerLabel(provider.id, unknownProviderLabel)}
-                    </span>
-                    <span className={styles.fleetMeta}>
-                      {t('dashboard.fleet_credentials', { value: provider.credentials })}
-                    </span>
+            <ul className="divide-y divide-border">
+              {providers.map((provider) => (
+                <li key={provider.id} className="flex items-center gap-4 px-5 py-3">
+                  <div className="min-w-0 w-44 shrink-0">
+                    <span className="block truncate text-[13px] font-medium">{providerLabel(provider.id, unknownProviderLabel)}</span>
+                    <span className="text-[11px] text-faint">{t('dashboard.fleet_credentials', { value: provider.credentials })}</span>
                   </div>
                   <Sparkline
                     points={provider.buckets.map((bucket) => bucket.success + bucket.failed)}
-                    ariaLabel={t('dashboard.fleet_spark_label', {
-                      provider: providerLabel(provider.id, unknownProviderLabel),
-                    })}
-                    className={styles.fleetSpark}
+                    ariaLabel={t('dashboard.fleet_spark_label', { provider: providerLabel(provider.id, unknownProviderLabel) })}
+                    className="hidden min-w-0 flex-1 sm:block"
                   />
-                  <div className={styles.fleetNumbers}>
-                    <span className={styles.fleetTotal}>{provider.total.toLocaleString()}</span>
-                    <span className={styles.fleetTotalLabel}>{t('dashboard.fleet_requests')}</span>
+                  <div className="w-20 shrink-0 text-right">
+                    <span className="block text-[13px] font-semibold tabular-nums">{provider.total.toLocaleString()}</span>
+                    <span className="text-[10px] text-faint">{t('dashboard.fleet_requests')}</span>
                   </div>
-                  <div className={styles.fleetRate}>
-                    <span className={styles.fleetRateValue}>
+                  <div className="w-24 shrink-0">
+                    <span className="block text-[13px] font-semibold tabular-nums">
                       {provider.successRate === null ? DASH : formatPercent(provider.successRate)}
                     </span>
-                    <Meter
-                      value={provider.successRate}
-                      ariaLabel={t('dashboard.success_rate')}
-                      className={styles.fleetMeter}
-                    />
+                    <Meter value={provider.successRate} ariaLabel={t('dashboard.success_rate')} className="mt-1" />
                   </div>
                 </li>
               ))}
             </ul>
           )}
-        </div>
-      </section>
+        </Card>
+      </Section>
 
-      {/* ---------- Model catalog split ---------- */}
-      <section className={styles.section} ref={modelsRef}>
-        <header className={styles.sectionHead}>
-          <span className={styles.eyebrow}>{t('dashboard.models_eyebrow')}</span>
-          <h2 className={styles.sectionTitle}>{t('dashboard.models_title')}</h2>
-          <p className={styles.sectionDescription}>{t('dashboard.models_description')}</p>
-        </header>
-        <div className={styles.modelGrid}>
-          <div className={styles.panel}>
-            <header className={styles.panelHead}>
-              <span className={styles.eyebrow}>{t('dashboard.models_text_eyebrow')}</span>
-              <h3 className={styles.panelTitle}>
-                {modelSplit.text === null ? DASH : modelSplit.text.toLocaleString()}{' '}
-                {t('dashboard.models_text_title')}
-              </h3>
-            </header>
-            {modelSplit.textNames.length === 0 ? (
-              <p className={styles.emptyNote}>{t('dashboard.models_empty')}</p>
-            ) : (
-              <ul className={styles.modelChipList}>
-                {modelSplit.textNames.map((name) => (
-                  <li key={name} className={styles.modelChip} title={name}>
-                    {name}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className={styles.panel}>
-            <header className={styles.panelHead}>
-              <span className={styles.eyebrow}>{t('dashboard.models_image_eyebrow')}</span>
-              <h3 className={styles.panelTitle}>
-                {modelSplit.image === null ? DASH : modelSplit.image.toLocaleString()}{' '}
-                {t('dashboard.models_image_title')}
-              </h3>
-            </header>
-            {modelSplit.imageNames.length === 0 ? (
-              <p className={styles.emptyNote}>{t('dashboard.models_image_empty')}</p>
-            ) : (
-              <ul className={styles.modelChipList}>
-                {modelSplit.imageNames.map((name) => (
-                  <li key={name} className={`${styles.modelChip} ${styles.modelChipImage}`}>
-                    {name}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ---------- Credential health + runtime ---------- */}
-      <section className={styles.detailGrid} ref={detailRef}>
-        <div className={styles.panel} data-reveal>
-          <header className={styles.panelHead}>
-            <span className={styles.eyebrow}>{t('dashboard.health_eyebrow')}</span>
-            <h2 className={styles.panelTitle}>{t('dashboard.health_title')}</h2>
-          </header>
-          {!credentials || credentials.total === 0 ? (
-            <p className={styles.emptyNote}>{t('dashboard.health_empty')}</p>
-          ) : (
-            <>
-              <div className={styles.healthBar}>
-                {credentials.active > 0 && (
-                  <span
-                    className={`${styles.healthSegment} ${styles.healthActive}`}
-                    style={{ flexGrow: credentials.active }}
-                  />
-                )}
-                {credentials.unavailable > 0 && (
-                  <span
-                    className={`${styles.healthSegment} ${styles.healthUnavailable}`}
-                    style={{ flexGrow: credentials.unavailable }}
-                  />
-                )}
-                {credentials.disabled > 0 && (
-                  <span
-                    className={`${styles.healthSegment} ${styles.healthDisabled}`}
-                    style={{ flexGrow: credentials.disabled }}
-                  />
-                )}
-              </div>
-              <ul className={styles.healthLegend}>
-                <li>
-                  <i className={`${styles.healthKey} ${styles.healthActive}`} aria-hidden="true" />
-                  {t('dashboard.health_active')}
-                  <b>{credentials.active.toLocaleString()}</b>
-                </li>
-                <li>
-                  <i
-                    className={`${styles.healthKey} ${styles.healthUnavailable}`}
-                    aria-hidden="true"
-                  />
-                  {t('dashboard.health_unavailable')}
-                  <b>{credentials.unavailable.toLocaleString()}</b>
-                </li>
-                <li>
-                  <i
-                    className={`${styles.healthKey} ${styles.healthDisabled}`}
-                    aria-hidden="true"
-                  />
-                  {t('dashboard.health_disabled')}
-                  <b>{credentials.disabled.toLocaleString()}</b>
-                </li>
-              </ul>
-              <div className={styles.typeBreakdown}>
-                <span className={styles.typeBreakdownLabel}>{t('dashboard.health_by_type')}</span>
-                <ul className={styles.typeList}>
-                  {credentials.byType.map((entry) => (
-                    <li key={entry.type} className={styles.typeChip}>
-                      {providerLabel(entry.type, unknownProviderLabel)}
-                      <b>{entry.count.toLocaleString()}</b>
+      {/* Model catalog split */}
+      <Section eyebrow={t('dashboard.models_eyebrow')} title={t('dashboard.models_title')} description={t('dashboard.models_description')}>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader title={`${modelSplit.text === null ? DASH : modelSplit.text.toLocaleString()} ${t('dashboard.models_text_title')}`} description={t('dashboard.models_text_eyebrow')} />
+            <CardBody>
+              {modelSplit.textNames.length === 0 ? (
+                <p className="py-4 text-center text-[13px] text-faint">{t('dashboard.models_empty')}</p>
+              ) : (
+                <ul className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
+                  {modelSplit.textNames.map((name) => (
+                    <li key={name} title={name} className="rounded-full border border-border px-2.5 py-1 font-mono text-xs text-muted">
+                      {name}
                     </li>
                   ))}
                 </ul>
-              </div>
-              <Link to="/auth-files" className={styles.panelLink}>
-                {t('dashboard.health_link')}{' '}
-                <span className={styles.linkArrow} aria-hidden="true">
-                  →
-                </span>
-              </Link>
-            </>
-          )}
+              )}
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title={`${modelSplit.image === null ? DASH : modelSplit.image.toLocaleString()} ${t('dashboard.models_image_title')}`} description={t('dashboard.models_image_eyebrow')} />
+            <CardBody>
+              {modelSplit.imageNames.length === 0 ? (
+                <p className="py-4 text-center text-[13px] text-faint">{t('dashboard.models_empty')}</p>
+              ) : (
+                <ul className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
+                  {modelSplit.imageNames.map((name) => (
+                    <li key={name} className="rounded-full border border-info/40 px-2.5 py-1 font-mono text-xs text-info">
+                      {name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardBody>
+          </Card>
         </div>
+      </Section>
 
-        <div className={styles.panel} data-reveal>
-          <header className={styles.panelHead}>
-            <span className={styles.eyebrow}>{t('dashboard.runtime_eyebrow')}</span>
-            <h2 className={styles.panelTitle}>{t('dashboard.runtime_title')}</h2>
-          </header>
-          <dl className={styles.specList}>
-            {runtimeRows.map((row) => (
-              <div key={row.label} className={styles.specRow}>
-                <dt className={styles.specLabel}>{row.label}</dt>
-                <dd className={`${styles.specValue} ${row.mono ? styles.specMono : ''}`}>
-                  {row.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {runtimeToggles.length > 0 && (
-            <ul className={styles.toggleList}>
-              {runtimeToggles.map((toggle) => (
-                <li
-                  key={toggle.label}
-                  className={`${styles.togglePill} ${toggle.on ? styles.toggleOn : styles.toggleOff}`}
-                >
-                  {toggle.label}
-                  <b>{toggle.on ? t('common.yes') : t('common.no')}</b>
-                </li>
+      {/* Health + runtime */}
+      <div className="mb-8 grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader title={t('dashboard.health_title')} description={t('dashboard.health_eyebrow')} />
+          <CardBody>
+            {!credentials || credentials.total === 0 ? (
+              <p className="py-4 text-center text-[13px] text-faint">{t('dashboard.health_empty')}</p>
+            ) : (
+              <>
+                <div className="flex h-1.5 overflow-hidden rounded-full">
+                  {credentials.active > 0 && <span style={{ flexGrow: credentials.active, background: 'var(--success)' }} />}
+                  {credentials.unavailable > 0 && <span style={{ flexGrow: credentials.unavailable, background: 'var(--warning)' }} />}
+                  {credentials.disabled > 0 && <span style={{ flexGrow: credentials.disabled, background: 'var(--faint)' }} />}
+                </div>
+                <ul className="mt-3 flex flex-wrap gap-4 text-[13px] text-muted">
+                  <li className="inline-flex items-center gap-1.5">
+                    <i className="size-2 rounded-full" style={{ background: 'var(--success)' }} aria-hidden="true" />
+                    {t('dashboard.health_active')} <b className="font-semibold text-foreground">{credentials.active.toLocaleString()}</b>
+                  </li>
+                  <li className="inline-flex items-center gap-1.5">
+                    <i className="size-2 rounded-full" style={{ background: 'var(--warning)' }} aria-hidden="true" />
+                    {t('dashboard.health_unavailable')} <b className="font-semibold text-foreground">{credentials.unavailable.toLocaleString()}</b>
+                  </li>
+                  <li className="inline-flex items-center gap-1.5">
+                    <i className="size-2 rounded-full" style={{ background: 'var(--faint)' }} aria-hidden="true" />
+                    {t('dashboard.health_disabled')} <b className="font-semibold text-foreground">{credentials.disabled.toLocaleString()}</b>
+                  </li>
+                </ul>
+                <div className="mt-4">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-faint">{t('dashboard.health_by_type')}</span>
+                  <ul className="mt-2 flex flex-wrap gap-1.5">
+                    {credentials.byType.map((entry) => (
+                      <li key={entry.type} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">
+                        {providerLabel(entry.type, unknownProviderLabel)} <b className="font-semibold text-foreground">{entry.count.toLocaleString()}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <Link to="/auth-files" className="mt-4 inline-block text-[13px] text-muted underline-offset-4 hover:text-foreground hover:underline">
+                  {t('dashboard.health_link')} →
+                </Link>
+              </>
+            )}
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title={t('dashboard.runtime_title')} description={t('dashboard.runtime_eyebrow')} />
+          <CardBody>
+            <dl className="flex flex-col divide-y divide-border/60">
+              {runtimeRows.map((row) => (
+                <div key={row.label} className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-[13px] text-muted">{row.label}</dt>
+                  <dd className={`truncate text-[13px] font-medium ${row.mono ? 'font-mono text-xs' : ''}`}>{row.value}</dd>
+                </div>
               ))}
-            </ul>
-          )}
-          <Link to="/config" className={styles.panelLink}>
-            {t('dashboard.runtime_link')}{' '}
-            <span className={styles.linkArrow} aria-hidden="true">
-              →
-            </span>
-          </Link>
-        </div>
-      </section>
-
-      {/* ---------- CTA ---------- */}
-      <section className={styles.section} ref={ctaRef}>
-        <header className={styles.sectionHead} data-reveal>
-          <span className={styles.eyebrow}>{t('dashboard.cta_eyebrow')}</span>
-          <h2 className={styles.sectionTitle}>{t('dashboard.cta_title')}</h2>
-        </header>
-        <div className={styles.ctaGrid}>
-          {ctaCards.map((card) => (
-            <Link key={card.to} to={card.to} className={styles.ctaCard} data-reveal>
-              <span className={styles.ctaIcon}>{card.icon}</span>
-              <span className={styles.ctaTitle}>{card.title}</span>
-              <span className={styles.ctaDescription}>{card.description}</span>
-              <span className={styles.ctaArrow} aria-hidden="true">
-                →
-              </span>
+            </dl>
+            {runtimeToggles.length > 0 && (
+              <ul className="mt-3 flex flex-wrap gap-1.5">
+                {runtimeToggles.map((toggle) => (
+                  <li
+                    key={toggle.label}
+                    className={`rounded-full border px-2.5 py-1 text-xs ${toggle.on ? 'border-border text-muted' : 'border-border/50 text-faint line-through'}`}
+                  >
+                    {toggle.label}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link to="/config" className="mt-4 inline-block text-[13px] text-muted underline-offset-4 hover:text-foreground hover:underline">
+              {t('dashboard.runtime_link')} →
             </Link>
-          ))}
-        </div>
-      </section>
+          </CardBody>
+        </Card>
+      </div>
     </div>
   );
 }

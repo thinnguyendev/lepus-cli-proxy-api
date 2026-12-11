@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import { Button } from '@/ui/button';
+import { Input } from '@/ui/input';
 import { IconChevronDown, IconChevronUp, IconSearch } from '@/components/ui/icons';
 import type { UseSourceSearchResult } from '../hooks/useSourceSearch';
 import styles from './SourcePanel.module.scss';

@@ -1,10 +1,8 @@
 import { useId, useMemo } from 'react';
 import { buildSmoothLinePath, type CurvePoint } from './curve';
-import styles from './LiveWire.module.scss';
 
 const VIEW_WIDTH = 100;
 const VIEW_HEIGHT = 40;
-/** 顶部留白，让峰值和呼吸光点都不被裁切 */
 const TOP_PADDING = 6;
 
 interface LiveWireProps {
@@ -13,11 +11,6 @@ interface LiveWireProps {
   className?: string;
 }
 
-/**
- * Hero 签名元素：横贯 hero 底部的实时流量脉搏线。
- * 真实桶数据 → 平滑曲线 + 渐变面积，最新一桶的末端带呼吸光点；
- * 无流量时退化为一条安静的虚线基线。
- */
 export function LiveWire({ points, ariaLabel, className }: LiveWireProps) {
   const gradientId = useId();
 
@@ -38,37 +31,35 @@ export function LiveWire({ points, ariaLabel, className }: LiveWireProps) {
     const last = coordinates[coordinates.length - 1];
     const area = `${line} L${VIEW_WIDTH} ${VIEW_HEIGHT} L0 ${VIEW_HEIGHT} Z`;
 
-    return {
-      line,
-      area,
-      isFlat: max <= 0,
-      lastYRatio: last.y / VIEW_HEIGHT,
-    };
+    return { line, area, isFlat: max <= 0, lastYRatio: last.y / VIEW_HEIGHT };
   }, [points]);
 
   const idle = !geometry || geometry.isFlat;
 
   return (
-    <div className={[styles.wire, className].filter(Boolean).join(' ')}>
+    <div className={`relative h-10 w-full ${className ?? ''}`} style={{ '--wire-color': 'var(--fg)' } as React.CSSProperties}>
       {idle ? (
         <svg
-          className={styles.canvas}
+          className="h-full w-full"
           viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
           preserveAspectRatio="none"
           role="img"
           aria-label={ariaLabel}
         >
           <path
-            className={styles.idleLine}
             d={`M0 ${VIEW_HEIGHT - 1} L${VIEW_WIDTH} ${VIEW_HEIGHT - 1}`}
             pathLength={1}
             vectorEffect="non-scaling-stroke"
+            fill="none"
+            stroke="var(--border-strong)"
+            strokeDasharray="0.02 0.04"
+            strokeWidth={1}
           />
         </svg>
       ) : (
         <>
           <svg
-            className={styles.canvas}
+            className="h-full w-full"
             viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
             preserveAspectRatio="none"
             role="img"
@@ -80,18 +71,19 @@ export function LiveWire({ points, ariaLabel, className }: LiveWireProps) {
                 <stop offset="100%" stopColor="var(--wire-color)" stopOpacity="0" />
               </linearGradient>
             </defs>
-            <path className={styles.area} d={geometry.area} fill={`url(#${gradientId})`} />
+            <path d={geometry.area} fill={`url(#${gradientId})`} />
             <path
-              className={styles.line}
               d={geometry.line}
               pathLength={1}
               fill="none"
+              stroke="var(--wire-color)"
+              strokeWidth={1.5}
               vectorEffect="non-scaling-stroke"
             />
           </svg>
           <span
-            className={styles.pulse}
-            style={{ top: `${(geometry.lastYRatio * 100).toFixed(2)}%` }}
+            className="absolute right-0 size-1.5 animate-pulse rounded-full"
+            style={{ top: `${(geometry.lastYRatio * 100).toFixed(2)}%`, background: 'var(--fg)' }}
             aria-hidden="true"
           />
         </>

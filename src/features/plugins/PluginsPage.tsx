@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { Sheet } from '@/components/ui/Sheet';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Button } from '@/ui/button';
+import { EmptyState } from '@/ui/empty';
+import { Input } from '@/ui/input';
+import { Select } from '@/ui/select';
+import { Sheet } from '@/ui/sheet';
+import { ToggleSwitch } from '@/ui/switch';
 import {
   IconGithub,
   IconPlug,

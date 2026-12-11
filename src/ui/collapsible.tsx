@@ -1,6 +1,4 @@
 import { useState, type HTMLAttributes, type PropsWithChildren, type ReactNode } from 'react';
-import { IconChevronDown } from '../icons';
-import styles from './Collapsible.module.scss';
 
 interface CollapsibleProps extends HTMLAttributes<HTMLDetailsElement> {
   label: ReactNode;
@@ -24,12 +22,10 @@ export function Collapsible({
 }: PropsWithChildren<CollapsibleProps>) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const resolvedOpen = open ?? uncontrolledOpen;
-  const cls = [styles.root, className].filter(Boolean).join(' ');
-  const contentCls = flush ? styles.contentFlush : styles.content;
 
   return (
     <details
-      className={cls}
+      className={`rounded-lg border border-border bg-surface ${className ?? ''}`}
       open={resolvedOpen}
       onToggle={(event) => {
         if (open === undefined) {
@@ -39,16 +35,23 @@ export function Collapsible({
       }}
       {...rest}
     >
-      <summary className={styles.summary}>
-        <span className={styles.summaryLabel}>
+      <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-4 py-3 text-[13px] font-medium [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2">
           <span>{label}</span>
-          {hint ? <span className={styles.summaryHint}>{hint}</span> : null}
+          {hint ? <span className="text-xs text-faint">{hint}</span> : null}
         </span>
-        <span className={styles.chevron} aria-hidden="true">
-          <IconChevronDown size={16} />
-        </span>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden
+          className="size-4 text-faint transition-transform [[open]>&]:rotate-180"
+        >
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </summary>
-      <div className={contentCls}>{children}</div>
+      <div className={flush ? '' : 'border-t border-border px-4 py-3'}>{children}</div>
     </details>
   );
 }

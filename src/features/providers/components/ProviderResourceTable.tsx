@@ -16,8 +16,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+} from '@/ui/table';
+import { ToggleSwitch } from '@/ui/switch';
 import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
 import {
   getOpenAIProviderRecentStatusData,

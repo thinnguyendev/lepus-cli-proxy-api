@@ -1,24 +1,38 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, type ReactNode } from 'react';
 import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
-import { IconEye, IconEyeOff } from '@/components/ui/icons';
+import { Button } from '@/ui/button';
+import { Input, Field } from '@/ui/input';
+import { Select } from '@/ui/select';
 import { useAuthStore, useLanguageStore, useNotificationStore } from '@/stores';
 import { detectApiBaseFromLocation, normalizeApiBase } from '@/utils/connection';
 import { LANGUAGE_LABEL_KEYS, LANGUAGE_ORDER } from '@/utils/constants';
 import { isSupportedLanguage } from '@/utils/language';
 import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
 import type { ApiError } from '@/types';
-import styles from './LoginPage.module.scss';
 import { LocalLoginPage } from './LocalLoginPage';
 
-/**
- * 将 API 错误转换为本地化的用户友好消息
- */
 type RedirectState = { from?: { pathname?: string } };
+
+export function AuthShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid min-h-full place-items-center bg-background px-4 py-10">
+      <div className="w-full max-w-sm">{children}</div>
+    </div>
+  );
+}
+
+export function AuthLogo() {
+  return (
+    <div className="mb-6 flex flex-col items-center gap-3">
+      <img src={INLINE_LOGO_JPEG} alt="CLI Proxy API" className="size-12 rounded-xl" />
+      <div className="text-center">
+        <p className="text-[15px] font-semibold">CLI Proxy API</p>
+        <p className="text-xs text-faint">Management Center</p>
+      </div>
+    </div>
+  );
+}
 
 function getLocalizedErrorMessage(error: unknown, t: (key: string) => string): string {
   const apiError = error as Partial<ApiError>;
@@ -34,52 +48,47 @@ function getLocalizedErrorMessage(error: unknown, t: (key: string) => string): s
           : '';
 
   const withHttpStatus = (summary: string) => {
-    if (!status) {
-      return summary;
-    }
-
+    if (!status) return summary;
     const genericAxiosMessage = `Request failed with status code ${status}`;
     const detail = message.trim();
     const backendDetail =
-      detail && detail !== genericAxiosMessage
-        ? ` (${t('login.error_backend_detail')}: ${detail})`
-        : '';
-
+      detail && detail !== genericAxiosMessage ? ` (${t('login.error_backend_detail')}: ${detail})` : '';
     return `HTTP ${status}: ${summary}${backendDetail}`;
   };
 
-  // 根据 HTTP 状态码判断
-  if (status === 401) {
-    return withHttpStatus(t('login.error_unauthorized'));
-  }
-  if (status === 403) {
-    return withHttpStatus(t('login.error_forbidden'));
-  }
-  if (status === 404) {
-    return withHttpStatus(t('login.error_not_found'));
-  }
-  if (status && status >= 500) {
-    return withHttpStatus(t('login.error_server'));
-  }
-
-  // 根据 axios 错误码判断
-  if (code === 'ECONNABORTED' || message.toLowerCase().includes('timeout')) {
-    return t('login.error_timeout');
-  }
-  if (code === 'ERR_NETWORK' || message.toLowerCase().includes('network error')) {
-    return t('login.error_network');
-  }
-  if (code === 'ERR_CERT_AUTHORITY_INVALID' || message.toLowerCase().includes('certificate')) {
-    return t('login.error_ssl');
-  }
-
-  // 检查 CORS 错误
-  if (message.toLowerCase().includes('cors') || message.toLowerCase().includes('cross-origin')) {
-    return t('login.error_cors');
-  }
-
-  // 默认错误消息
+  if (status === 401) return withHttpStatus(t('login.error_unauthorized'));
+  if (status === 403) return withHttpStatus(t('login.error_forbidden'));
+  if (status === 404) return withHttpStatus(t('login.error_not_found'));
+  if (status && status >= 500) return withHttpStatus(t('login.error_server'));
+  if (code === 'ECONNABORTED' || message.toLowerCase().includes('timeout')) return t('login.error_timeout');
+  if (code === 'ERR_NETWORK' || message.toLowerCase().includes('network error')) return t('login.error_network');
+  if (code === 'ERR_CERT_AUTHORITY_INVALID' || message.toLowerCase().includes('certificate')) return t('login.error_ssl');
+  if (message.toLowerCase().includes('cors') || message.toLowerCase().includes('cross-origin')) return t('login.error_cors');
   return withHttpStatus(t('login.error_invalid'));
+}
+
+function EyeButton({ shown, onToggle, label }: { shown: boolean; onToggle: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={label}
+      title={label}
+      aria-pressed={shown}
+      className="text-faint transition-colors hover:text-foreground"
+    >
+      {shown ? (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4" aria-hidden>
+          <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4" aria-hidden>
+          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      )}
+    </button>
+  );
 }
 
 export function LoginPage() {
@@ -108,21 +117,14 @@ export function LoginPage() {
 
   const detectedBase = useMemo(() => detectApiBaseFromLocation(), []);
   const languageOptions = useMemo(
-    () =>
-      LANGUAGE_ORDER.map((lang) => ({
-        value: lang,
-        label: t(LANGUAGE_LABEL_KEYS[lang]),
-      })),
-    [t]
+    () => LANGUAGE_ORDER.map((lang) => ({ value: lang, label: t(LANGUAGE_LABEL_KEYS[lang]) })),
+    [t],
   );
   const handleLanguageChange = useCallback(
     (selectedLanguage: string) => {
-      if (!isSupportedLanguage(selectedLanguage)) {
-        return;
-      }
-      setLanguage(selectedLanguage);
+      if (isSupportedLanguage(selectedLanguage)) setLanguage(selectedLanguage);
     },
-    [setLanguage]
+    [setLanguage],
   );
 
   useEffect(() => {
@@ -131,7 +133,6 @@ export function LoginPage() {
         const autoLoggedIn = await restoreSession();
         if (autoLoggedIn && !useAuthStore.getState().localAuth) {
           setAutoLoginSuccess(true);
-          // 延迟跳转，让用户看到成功动画
           setTimeout(() => {
             const redirect = (location.state as RedirectState | null)?.from?.pathname || '/';
             navigate(redirect, { replace: true });
@@ -142,12 +143,10 @@ export function LoginPage() {
           setRememberPassword(storedRememberPassword || Boolean(storedKey));
         }
       } finally {
-        // 自动登录成功时 showSplash 仍由 autoLoginSuccess 维持，可无条件结束 loading
         setAutoLoading(false);
       }
     };
-
-    init();
+    void init();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -156,16 +155,11 @@ export function LoginPage() {
       setError(t('login.error_required'));
       return;
     }
-
     const baseToUse = apiBase ? normalizeApiBase(apiBase) : detectedBase;
     setLoading(true);
     setError('');
     try {
-      await login({
-        apiBase: baseToUse,
-        managementKey: managementKey.trim(),
-        rememberPassword,
-      });
+      await login({ apiBase: baseToUse, managementKey: managementKey.trim(), rememberPassword });
       showNotification(t('common.connected_status'), 'success');
       navigate('/', { replace: true });
     } catch (err: unknown) {
@@ -175,25 +169,16 @@ export function LoginPage() {
     } finally {
       setLoading(false);
     }
-  }, [
-    apiBase,
-    detectedBase,
-    login,
-    managementKey,
-    navigate,
-    rememberPassword,
-    showNotification,
-    t,
-  ]);
+  }, [apiBase, detectedBase, login, managementKey, navigate, rememberPassword, showNotification, t]);
 
   const handleSubmitKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       if (event.key === 'Enter' && !loading) {
         event.preventDefault();
-        handleSubmit();
+        void handleSubmit();
       }
     },
-    [loading, handleSubmit]
+    [loading, handleSubmit],
   );
 
   if (useAuthStore.getState().localAuth && !autoLoading) return <LocalLoginPage />;
@@ -203,131 +188,99 @@ export function LoginPage() {
     return <Navigate to={redirect} replace />;
   }
 
-  // 显示启动动画（自动登录中或自动登录成功）
-  const showSplash = autoLoading || autoLoginSuccess;
+  if (autoLoading || autoLoginSuccess) {
+    return (
+      <AuthShell>
+        <AuthLogo />
+        <div className="flex flex-col items-center gap-3 py-8">
+          <span className="inline-block size-6 animate-spin rounded-full border-2 border-muted border-t-transparent" />
+          <p className="text-[13px] text-muted">{t('splash.subtitle')}</p>
+        </div>
+      </AuthShell>
+    );
+  }
 
   return (
-    <div className={styles.container}>
-      {/* 左侧品牌展示区 */}
-      <div className={styles.brandPanel}>
-        <div className={styles.brandContent}>
-          <span className={styles.brandWord}>CLI</span>
-          <span className={styles.brandWord}>PROXY</span>
-          <span className={styles.brandWord}>API</span>
+    <AuthShell>
+      <AuthLogo />
+      <div className="rounded-xl border border-border bg-surface p-5">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h1 className="text-[15px] font-semibold">{t('title.login')}</h1>
+          <Select
+            value={language}
+            onChange={handleLanguageChange}
+            fullWidth={false}
+            ariaLabel={t('language.switch')}
+            className="w-auto"
+            options={languageOptions.map((option) => ({ value: option.value, label: option.label }))}
+          />
         </div>
-      </div>
 
-      {/* 右侧功能交互区 */}
-      <div className={styles.formPanel}>
-        {showSplash ? (
-          /* 启动动画 */
-          <div className={styles.splashContent}>
-            <img src={INLINE_LOGO_JPEG} alt="CLI Proxy" className={styles.splashLogo} />
-            <h1 className={styles.splashTitle}>{t('splash.title')}</h1>
-            <p className={styles.splashSubtitle}>{t('splash.subtitle')}</p>
-            <div className={styles.splashLoader}>
-              <div className={styles.splashLoaderBar} />
-            </div>
-          </div>
-        ) : (
-          /* 登录表单 */
-          <div className={styles.formContent}>
-            {/* Logo */}
-            <img src={INLINE_LOGO_JPEG} alt="Logo" className={styles.logo} />
+        <div className="mb-4 rounded-lg border border-border bg-background px-3 py-2.5">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-faint">{t('login.connection_current')}</p>
+          <p className="mt-0.5 break-all font-mono text-[13px]">{apiBase || detectedBase}</p>
+        </div>
 
-            {/* 登录表单卡片 */}
-            <div className={styles.loginCard}>
-              <div className={styles.loginHeader}>
-                <div className={styles.titleRow}>
-                  <div className={styles.title}>{t('title.login')}</div>
-                  <Select
-                    className={styles.languageSelect}
-                    value={language}
-                    options={languageOptions}
-                    onChange={handleLanguageChange}
-                    fullWidth={false}
-                    ariaLabel={t('language.switch')}
-                  />
-                </div>
-                <div className={styles.subtitle}>{t('login.subtitle')}</div>
-              </div>
+        <label className="mb-3 flex cursor-pointer items-center gap-2 text-[13px] text-muted">
+          <input
+            type="checkbox"
+            checked={showCustomBase}
+            onChange={(e) => setShowCustomBase(e.target.checked)}
+            className="size-3.5 accent-current"
+          />
+          {t('login.custom_connection_label')}
+        </label>
 
-              <div className={styles.connectionBox}>
-                <div className={styles.label}>{t('login.connection_current')}</div>
-                <div className={styles.value}>{apiBase || detectedBase}</div>
-                <div className={styles.hint}>{t('login.connection_auto_hint')}</div>
-              </div>
+        {showCustomBase && (
+          <Field label={t('login.custom_connection_label')} hint={t('login.custom_connection_hint')} className="mb-3">
+            <Input
+              placeholder={t('login.custom_connection_placeholder')}
+              value={apiBase}
+              onChange={(e) => setApiBase(e.target.value)}
+            />
+          </Field>
+        )}
 
-              <div className={styles.toggleAdvanced}>
-                <SelectionCheckbox
-                  checked={showCustomBase}
-                  onChange={setShowCustomBase}
-                  ariaLabel={t('login.custom_connection_label')}
-                  label={t('login.custom_connection_label')}
-                  labelClassName={styles.toggleLabel}
-                />
-              </div>
-
-              {showCustomBase && (
-                <Input
-                  label={t('login.custom_connection_label')}
-                  placeholder={t('login.custom_connection_placeholder')}
-                  value={apiBase}
-                  onChange={(e) => setApiBase(e.target.value)}
-                  hint={t('login.custom_connection_hint')}
-                />
-              )}
-
-              <Input
-                autoFocus
-                label={t('login.management_key_label')}
-                placeholder={t('login.management_key_placeholder')}
-                type={showKey ? 'text' : 'password'}
-                name="cpa-management-key"
-                autoComplete="current-password"
-                value={managementKey}
-                onChange={(e) => setManagementKey(e.target.value)}
-                onKeyDown={handleSubmitKeyDown}
-                rightElement={
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => setShowKey((prev) => !prev)}
-                    aria-label={
-                      showKey
-                        ? t('login.hide_key', { defaultValue: '隐藏密钥' })
-                        : t('login.show_key', { defaultValue: '显示密钥' })
-                    }
-                    title={
-                      showKey
-                        ? t('login.hide_key', { defaultValue: '隐藏密钥' })
-                        : t('login.show_key', { defaultValue: '显示密钥' })
-                    }
-                  >
-                    {showKey ? <IconEyeOff size={16} /> : <IconEye size={16} />}
-                  </button>
-                }
+        <Field label={t('login.management_key_label')} className="mb-3">
+          <Input
+            autoFocus
+            placeholder={t('login.management_key_placeholder')}
+            type={showKey ? 'text' : 'password'}
+            name="cpa-management-key"
+            autoComplete="current-password"
+            value={managementKey}
+            onChange={(e) => setManagementKey(e.target.value)}
+            onKeyDown={handleSubmitKeyDown}
+            end={
+              <EyeButton
+                shown={showKey}
+                onToggle={() => setShowKey((prev) => !prev)}
+                label={showKey ? t('login.hide_key') : t('login.show_key')}
               />
+            }
+          />
+        </Field>
 
-              <div className={styles.toggleAdvanced}>
-                <SelectionCheckbox
-                  checked={rememberPassword}
-                  onChange={setRememberPassword}
-                  ariaLabel={t('login.remember_password_label')}
-                  label={t('login.remember_password_label')}
-                  labelClassName={styles.toggleLabel}
-                />
-              </div>
+        <label className="mb-4 flex cursor-pointer items-center gap-2 text-[13px] text-muted">
+          <input
+            type="checkbox"
+            checked={rememberPassword}
+            onChange={(e) => setRememberPassword(e.target.checked)}
+            className="size-3.5 accent-current"
+          />
+          {t('login.remember_password_label')}
+        </label>
 
-              <Button fullWidth onClick={handleSubmit} loading={loading}>
-                {loading ? t('login.submitting') : t('login.submit_button')}
-              </Button>
+        <Button fullWidth onClick={() => void handleSubmit()} loading={loading}>
+          {loading ? t('login.submitting') : t('login.submit_button')}
+        </Button>
 
-              {error && <div className={styles.errorBox}>{error}</div>}
-            </div>
-          </div>
+        {error && (
+          <p role="alert" className="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger">
+            {error}
+          </p>
         )}
       </div>
-    </div>
+    </AuthShell>
   );
 }

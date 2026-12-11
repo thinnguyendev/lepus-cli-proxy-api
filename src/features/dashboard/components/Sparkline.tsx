@@ -1,32 +1,23 @@
 import { useId, useMemo } from 'react';
 import { buildSmoothLinePath } from './curve';
-import styles from './Sparkline.module.scss';
 
 const VIEW_WIDTH = 100;
 const VIEW_HEIGHT = 32;
-/** 顶部留白，避免峰值贴边被裁切 */
 const TOP_PADDING = 3;
 
 interface SparklineProps {
   points: number[];
-  /** 折线/填充色，默认取主色 */
   color?: string;
   ariaLabel: string;
   className?: string;
 }
 
-/**
- * 极简迷你折线：2px 线 + 同色 10% 面积。
- * 单序列，因此不需要图例；数值由所在卡片的文本承载。
- */
 export function Sparkline({ points, color, ariaLabel, className }: SparklineProps) {
   const gradientId = useId();
 
   const geometry = useMemo(() => {
     const values = points.filter((value) => Number.isFinite(value));
-    if (values.length === 0) {
-      return null;
-    }
+    if (values.length === 0) return null;
 
     const max = Math.max(...values);
     const usableHeight = VIEW_HEIGHT - TOP_PADDING;
@@ -40,7 +31,6 @@ export function Sparkline({ points, color, ariaLabel, className }: SparklineProp
     });
 
     const line = buildSmoothLinePath(coordinates, TOP_PADDING, VIEW_HEIGHT);
-
     const first = coordinates[0];
     const last = coordinates[coordinates.length - 1];
     const area = `${line} L${last.x.toFixed(2)} ${VIEW_HEIGHT} L${first.x.toFixed(2)} ${VIEW_HEIGHT} Z`;
@@ -49,18 +39,14 @@ export function Sparkline({ points, color, ariaLabel, className }: SparklineProp
   }, [points]);
 
   if (!geometry) {
-    return (
-      <div className={[styles.empty, className].filter(Boolean).join(' ')} aria-hidden="true" />
-    );
+    return <div className={`h-8 w-full ${className ?? ''}`} aria-hidden="true" />;
   }
 
-  const strokeColor = geometry.isFlat
-    ? 'var(--text-quaternary)'
-    : (color ?? 'var(--primary-color)');
+  const strokeColor = geometry.isFlat ? 'var(--faint)' : (color ?? 'var(--fg)');
 
   return (
     <svg
-      className={[styles.sparkline, className].filter(Boolean).join(' ')}
+      className={`h-8 w-full ${className ?? ''}`}
       viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
       preserveAspectRatio="none"
       role="img"
