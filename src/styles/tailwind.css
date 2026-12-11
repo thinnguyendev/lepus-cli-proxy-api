@@ -3,3 +3,6 @@
    element styles, and liquid-glass components inject the rules they need. */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+
+/* The app drives dark mode through [data-theme='dark'], not the OS media query. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));

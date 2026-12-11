@@ -67,3 +67,12 @@ Never commit real management keys, provider credentials, auth files, or other se
 Use Conventional Commits, such as `feat(providers): add a provider` or `fix(auth-files): preserve disabled actions`. Keep changes focused. Pull requests should include a summary, linked issue when applicable, backend version/reproduction details for integration work, UI screenshots or notes when relevant, and verification results.
 
 Maintain shared repository guidance in `AGENTS.md`. When updating it, synchronize the local `CLAUDE.md` to identical content if present; `CLAUDE.md` is currently ignored and untracked, so shared guidance must not depend on it. Keep guidance aligned with source and configuration rather than duplicating long implementation details.
+
+## Liquid glass migration (2026-12)
+
+- Tailwind CSS v4 is wired via `@tailwindcss/vite` with **no preflight** (`src/styles/tailwind.css`); dark variant is `@custom-variant dark` driven by `[data-theme='dark']`.
+- Liquid Glass UI lives in `src/components/liquid-glass/`, copied byte-for-byte from bilalgursen/liquid-glass (MIT, LICENSE included). **Never edit files inside it**; customise via props/className/`--glass-tint` only. `@ui-sdk/core` and `@ui-sdk/react` stay pinned at the same exact version.
+- Shared primitives are shims over glass: `ui/Button` → `GlassButton`, `ui/Input` → `GlassInput`, `ui/ToggleSwitch` → `Switch`. Pages keep legacy props; extend the shim rather than bypassing it. `ui/Select` stays legacy (glass select is fixed 48px; dense filter bars need compact rows).
+- Themes are monochrome (`src/styles/themes.scss`): light = white dominant, dark = black dominant, near-black/near-white action color. Semantic accents (success/warning/amber/badges/viz charts) are intentionally unchanged — do not retheme them.
+- `package.json` pins `overrides.detect-libc@^2.1.2`: lightningcss needs v2, @parcel/watcher references v1; v2 exports both APIs. Removing the override breaks `vite build` under bun installs.
+- bun is available on this machine; use `bun test` / `bun run verify`. Playwright specs under `tests/browser/` are not bun tests (6 baseline errors when run by bun) and the Muse/Meta OAuth suite fails at baseline (7 fails) — compare against that baseline, not zero.

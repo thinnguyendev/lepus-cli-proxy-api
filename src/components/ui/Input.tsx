@@ -1,4 +1,5 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -11,6 +12,10 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   rightElement?: ReactNode;
 }
 
+/**
+ * Legacy input API backed by the liquid-glass field. The surrounding form
+ * markup (label, hint, error) is unchanged; only the field surface is glass.
+ */
 export function Input({
   label,
   labelExtra,
@@ -20,8 +25,15 @@ export function Input({
   rightElement,
   className = '',
   id,
+  // Native `size` (characters) conflicts with the glass size scale; glass sizes own the look.
+  size: _size,
+  value,
+  defaultValue,
   ...rest
 }: InputProps) {
+  // The glass field is text-only: widen legacy numeric/array values to strings.
+  const textValue = value === undefined ? undefined : String(value);
+  const textDefault = defaultValue === undefined ? undefined : String(defaultValue);
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const hintId = hint ? `${inputId}-hint` : undefined;
@@ -34,22 +46,20 @@ export function Input({
       {topExtra}
       {label && <label htmlFor={inputId}>{label}</label>}
       {labelExtra}
-      <div style={{ position: 'relative' }}>
-        <input
-          id={inputId}
-          className={`input ${className}`.trim()}
-          aria-invalid={Boolean(error) || rest['aria-invalid']}
-          aria-describedby={describedBy}
-          {...rest}
-        />
-        {rightElement && (
-          <div
-            style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)' }}
-          >
-            {rightElement}
-          </div>
-        )}
-      </div>
+      <GlassInput
+        id={inputId}
+        className={`w-full ${className}`.trim()}
+        material="tinted"
+        tint={0.9}
+        clearable={false}
+        shake={false}
+        end={rightElement}
+        value={textValue}
+        defaultValue={textDefault}
+        aria-invalid={Boolean(error) || rest['aria-invalid']}
+        aria-describedby={describedBy}
+        {...rest}
+      />
       {hint && (
         <div id={hintId} className="hint">
           {hint}

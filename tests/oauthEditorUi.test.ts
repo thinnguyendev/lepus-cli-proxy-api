@@ -94,10 +94,20 @@ describe('OAuth editor UI', () => {
   });
 
   test('preserves the last-row delete guard and disabled editing state', () => {
+    // Glass controls expose disabled state accessibly (aria-disabled) while text
+    // inputs keep the native disabled attribute; assert the semantics, not the
+    // internal element count of any one control.
     const lastRow = renderMapping({ canRemove: false });
-    expect(lastRow.match(/disabled=""/g)).toHaveLength(1);
+    expect(lastRow.match(/aria-disabled="true"/g)).toHaveLength(1);
+    const lastRowInputs = lastRow.match(/<input[^>]*class="input[^"]*"[^>]*>/g) ?? [];
+    expect(lastRowInputs.length).toBe(2);
+    for (const input of lastRowInputs) expect(input).not.toContain('disabled');
+
     const disabledRow = renderMapping({ disabled: true });
-    expect(disabledRow.match(/disabled=""/g)).toHaveLength(4);
+    const disabledInputs = disabledRow.match(/<input[^>]*class="input[^"]*"[^>]*>/g) ?? [];
+    expect(disabledInputs.length).toBe(2);
+    for (const input of disabledInputs) expect(input).toContain('disabled=""');
+    expect(disabledRow.match(/aria-disabled="true"/g)).toHaveLength(2);
   });
 
   test('all four locales include editor guidance and accessible row labels', () => {
