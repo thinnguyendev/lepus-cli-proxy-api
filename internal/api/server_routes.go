@@ -64,6 +64,7 @@ func (s *Server) setupRoutes() {
 		c.Redirect(http.StatusMovedPermanently, target)
 	})
 	s.engine.GET("/assets/provider-logo/:name", s.serveProviderLogo)
+	s.registerMCPRoutes()
 
 	// Management OIDC SSO (Authentik) — public endpoints, no management key required.
 	if s.mgmt != nil {
