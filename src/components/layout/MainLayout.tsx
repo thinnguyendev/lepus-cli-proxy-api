@@ -14,6 +14,7 @@ import {
 import { NavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
+import { GlassButton } from '@/components/liquid-glass';
 import { PageTransition } from '@/components/common/PageTransition';
 import { MainRoutes } from '@/router/MainRoutes';
 import { authFilesApi, pluginsApi } from '@/services/api';
@@ -710,6 +711,7 @@ export function MainLayout() {
             labelKey: 'local_auth.account',
             items: [
               { path: '/account', labelKey: 'local_auth.account', icon: sidebarIcons.system },
+              { path: '/access', labelKey: 'access.title', icon: sidebarIcons.oauth },
               ...(canManage
                 ? [{ path: '/users', labelKey: 'local_auth.users', icon: sidebarIcons.authFiles }]
                 : []),
@@ -1051,26 +1053,25 @@ export function MainLayout() {
               </span>
             </div>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
+          <GlassButton
+            size="md"
+            className="w-10 !px-0"
             onClick={handleRefreshAll}
             title={t('header.refresh_all')}
-          >
-            {headerIcons.refresh}
-          </Button>
+            aria-label={t('header.refresh_all')}
+            icon={headerIcons.refresh}
+          />
           <div className={`language-menu ${languageMenuOpen ? 'open' : ''}`} ref={languageMenuRef}>
-            <Button
-              variant="ghost"
-              size="sm"
+            <GlassButton
+              size="md"
+              className="w-10 !px-0"
               onClick={toggleLanguageMenu}
               title={t('language.switch')}
               aria-label={t('language.switch')}
               aria-haspopup="menu"
               aria-expanded={languageMenuOpen}
-            >
-              {headerIcons.language}
-            </Button>
+              icon={headerIcons.language}
+            />
             {languageMenuOpen && (
               <div
                 className="notification entering language-menu-popover"
@@ -1094,23 +1095,24 @@ export function MainLayout() {
             )}
           </div>
           <div className={`theme-menu ${themeMenuOpen ? 'open' : ''}`} ref={themeMenuRef}>
-            <Button
-              variant="ghost"
-              size="sm"
+            <GlassButton
+              size="md"
+              className="w-10 !px-0"
               onClick={toggleThemeMenu}
               title={t('theme.switch')}
               aria-label={t('theme.switch')}
               aria-haspopup="menu"
               aria-expanded={themeMenuOpen}
-            >
-              {theme === 'auto'
-                ? headerIcons.autoTheme
-                : theme === 'dark'
-                  ? headerIcons.moon
-                  : theme === 'white'
-                    ? headerIcons.whiteTheme
-                    : headerIcons.sun}
-            </Button>
+              icon={
+                theme === 'auto'
+                  ? headerIcons.autoTheme
+                  : theme === 'dark'
+                    ? headerIcons.moon
+                    : theme === 'white'
+                      ? headerIcons.whiteTheme
+                      : headerIcons.sun
+              }
+            />
             {themeMenuOpen && (
               <div
                 className="notification entering theme-menu-popover"
@@ -1166,9 +1168,14 @@ export function MainLayout() {
               </div>
             )}
           </div>
-          <Button variant="ghost" size="sm" onClick={logout} title={t('header.logout')}>
-            {headerIcons.logout}
-          </Button>
+          <GlassButton
+            size="md"
+            className="w-10 !px-0"
+            onClick={logout}
+            title={t('header.logout')}
+            aria-label={t('header.logout')}
+            icon={headerIcons.logout}
+          />
         </div>
       </header>
 

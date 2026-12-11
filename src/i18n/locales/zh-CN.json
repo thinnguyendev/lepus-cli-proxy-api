@@ -1975,6 +1975,13 @@
       "notLoaded": "未加载"
     }
   },
+  "access": {
+    "title": "访问",
+    "tab_keys": "API Keys",
+    "tab_mcp": "MCP",
+    "account_hint": "API key 与 MCP 连接设置已移至“访问”页面。",
+    "open_access": "打开访问页面"
+  },
   "mcp": {
     "title": "MCP 图像服务器",
     "intro": "连接 ChatGPT、Claude 或任意 MCP 客户端，通过本服务器生成和编辑图像。",
@@ -2061,7 +2068,9 @@
     "policy_list_placeholder": "逗号或换行分隔；* 后缀=前缀通配；留空=全部",
     "policy_hint": "策略限制匹配账号可调用的范围。某一维度留空表示该维度不限。无策略=不限制。",
     "save_policy": "保存策略",
-    "no_policies": "暂无访问策略。"
+    "no_policies": "暂无访问策略。",
+    "creating_key": "正在创建",
+    "key_created": "已创建"
   },
   "zai_quota": {
     "title": "Z.ai 套餐额度",

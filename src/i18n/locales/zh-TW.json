@@ -2001,6 +2001,13 @@
       "notLoaded": "未載入"
     }
   },
+  "access": {
+    "title": "存取",
+    "tab_keys": "API Keys",
+    "tab_mcp": "MCP",
+    "account_hint": "API key 與 MCP 連線設定已移至「存取」頁面。",
+    "open_access": "開啟存取頁面"
+  },
   "mcp": {
     "title": "MCP 圖像伺服器",
     "intro": "連接 ChatGPT、Claude 或任意 MCP 客戶端，透過本伺服器生成和編輯圖像。",
@@ -2087,7 +2094,9 @@
     "policy_list_placeholder": "逗號或換行分隔；* 後綴=前綴萬用；留空=全部",
     "policy_hint": "原則限制符合條件的帳號可呼叫的範圍。某一維度留空表示該維度不限。無原則=不限制。",
     "save_policy": "儲存原則",
-    "no_policies": "尚無存取原則。"
+    "no_policies": "尚無存取原則。",
+    "creating_key": "正在建立",
+    "key_created": "已建立"
   },
   "zai_quota": {
     "title": "Z.ai 套餐額度",

@@ -1991,6 +1991,13 @@
       "notLoaded": "Not loaded"
     }
   },
+  "access": {
+    "title": "Access",
+    "tab_keys": "API Keys",
+    "tab_mcp": "MCP",
+    "account_hint": "API keys and MCP connection settings live on the Access page.",
+    "open_access": "Open Access"
+  },
   "mcp": {
     "title": "MCP image server",
     "intro": "Connect ChatGPT, Claude, or any MCP client to generate and edit images through this server.",
@@ -2077,7 +2084,9 @@
     "policy_list_placeholder": "Comma or newline separated; * suffix = prefix wildcard; empty = all",
     "policy_hint": "A policy restricts what matching accounts can call. Leave a field empty to allow everything in that dimension. No policy = unrestricted.",
     "save_policy": "Save policy",
-    "no_policies": "No access policies yet."
+    "no_policies": "No access policies yet.",
+    "creating_key": "Creating",
+    "key_created": "Created"
   },
   "zai_quota": {
     "title": "Z.ai plan quota",

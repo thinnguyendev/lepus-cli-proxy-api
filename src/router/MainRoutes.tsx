@@ -16,6 +16,7 @@ import { SystemPage } from '@/pages/SystemPage';
 import { useAuthStore } from '@/stores';
 import { AccountPage } from '@/pages/AccountPage';
 import { UsersPage } from '@/pages/UsersPage';
+import { AccessPage } from '@/features/access/AccessPage';
 
 const createMainRoutes = (supportsPlugin: boolean) => [
   { path: '/', element: <DashboardPage /> },
@@ -54,7 +55,10 @@ export function MainRoutes({ location }: { location?: Location }) {
   const supportsPlugin = useAuthStore((state) => state.supportsPlugin);
   const localAuth = useAuthStore((state) => state.localAuth);
   const localUser = useAuthStore((state) => state.localUser);
-  const accountRoutes = [{ path: '/account', element: <AccountPage /> }];
+  const accountRoutes = [
+    { path: '/account', element: <AccountPage /> },
+    { path: '/access', element: <AccessPage /> },
+  ];
   const routes =
     localAuth && (localUser?.role !== 'admin' || localUser.must_change_password)
       ? [...accountRoutes, { path: '*', element: <Navigate to="/account" replace /> }]

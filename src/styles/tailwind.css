@@ -1,0 +1,5 @@
+/* Tailwind v4 for liquid-glass/shadcn-style components.
+   Preflight is intentionally skipped: legacy pages rely on browser default
+   element styles, and liquid-glass components inject the rules they need. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
