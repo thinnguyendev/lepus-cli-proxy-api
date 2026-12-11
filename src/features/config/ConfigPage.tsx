@@ -11,8 +11,6 @@ import {
   CONFIG_MODE_STORAGE_KEY,
   CONFIG_SECTION_STORAGE_KEY,
   LEGACY_EDITOR_MODE_STORAGE_KEY,
-  configPanelDomId,
-  configTabDomId,
   type ConfigEditorMode,
   type ConfigTabId,
 } from './constants';
@@ -334,8 +332,7 @@ export function ConfigPage() {
           <div
             className={styles.panel}
             role="tabpanel"
-            id={configPanelDomId(activeSection)}
-            aria-labelledby={configTabDomId(activeSection)}
+            aria-label={t(`config_management.visual.sections.${activeSection}.title`)}
           >
             {renderActiveSection()}
           </div>

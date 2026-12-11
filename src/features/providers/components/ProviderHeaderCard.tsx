@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { IconLoader2, IconPlus, IconRefreshCw } from '@/components/ui/icons';
+import { IconPlus, IconRefreshCw } from '@/components/ui/icons';
+import { Button } from '@/ui/button';
 import styles from './ProviderHeaderCard.module.scss';
 
 interface ProviderHeaderCardProps {
@@ -45,32 +46,23 @@ export function ProviderHeaderCard({
           <h1 className={styles.title}>{title ?? t('providersPage.header.title')}</h1>
         </div>
         <div className={styles.actions}>
-          <button
-            type="button"
-            className={`${styles.btn} ${styles.btnOutline}`}
+          <Button
+            variant="outline"
+            size="md"
             onClick={onRefresh}
-            disabled={isFetching}
+            loading={isFetching}
             aria-label={
               isFetching ? t('providersPage.actions.syncing') : t('providersPage.actions.refresh')
             }
           >
-            <span className={`${styles.btnIcon} ${isFetching ? styles.spin : ''}`.trim()}>
-              {isFetching ? <IconLoader2 size={16} /> : <IconRefreshCw size={16} />}
-            </span>
-            <span>
-              {isFetching ? t('providersPage.actions.syncing') : t('providersPage.actions.refresh')}
-            </span>
-          </button>
+            {!isFetching && <IconRefreshCw size={16} />}
+            {isFetching ? t('providersPage.actions.syncing') : t('providersPage.actions.refresh')}
+          </Button>
           {showNewAction ? (
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnPrimary}`}
-              onClick={onNew}
-              disabled={isNewDisabled}
-            >
+            <Button variant="primary" size="md" onClick={onNew} disabled={isNewDisabled}>
               <IconPlus size={16} />
-              <span>{newLabel ?? t('providersPage.actions.new')}</span>
-            </button>
+              {newLabel ?? t('providersPage.actions.new')}
+            </Button>
           ) : null}
         </div>
       </div>

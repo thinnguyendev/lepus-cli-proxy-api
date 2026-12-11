@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Card, CardBody, CardHeader } from '@/ui/card';
 import { Input, Field, SearchInput } from '@/ui/input';
 import { Button } from '@/ui/button';
+import { SelectionCheckbox } from '@/ui/checkbox';
 import { Select } from '@/ui/select';
 import { Badge } from '@/ui/badge';
 import { PageHeader } from '@/ui/misc';
@@ -164,7 +165,7 @@ export function UsersPage() {
                     />
                   </Field>
                   <label className="flex cursor-pointer items-center gap-2 self-end pb-2 text-[13px] text-muted">
-                    <input type="checkbox" checked={disabled} onChange={(e) => setDisabled(e.target.checked)} className="size-3.5 accent-current" />
+                    <SelectionCheckbox checked={disabled} onChange={setDisabled} />
                     {t('local_auth.disabled')}
                   </label>
                 </>

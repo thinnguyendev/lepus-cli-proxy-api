@@ -130,12 +130,10 @@ export function ModelEntriesEditor({
               <div className={styles.modelEntryDetails}>
                 {supportsImage ? (
                   <label className={styles.checkboxRow}>
-                    <input
-                      type="checkbox"
-                      className={styles.checkboxBox}
+                    <SelectionCheckbox
                       checked={entry.image === true}
                       disabled={mutating}
-                      onChange={(e) => onUpdate(idx, { image: e.target.checked })}
+                      onChange={(value) => onUpdate(idx, { image: value })}
                     />
                     <span className={styles.checkboxText}>
                       <span>{t('providersPage.form.modelImage')}</span>

@@ -8,7 +8,9 @@ import {
   IconPlus,
   IconX,
 } from '@/components/ui/icons';
+import { SelectionCheckbox } from '@/ui/checkbox';
 import { Collapsible } from '@/ui/collapsible';
+import { Input } from '@/ui/input';
 import { Select } from '@/ui/select';
 import {
   DISABLE_ALL_RULE,
@@ -519,9 +521,8 @@ export function BaseProviderForm({
             <label className={styles.label} htmlFor={`${fid}-name`}>
               {t('providersPage.form.name')}
             </label>
-            <input
+            <Input
               id={`${fid}-name`}
-              className={styles.input}
               value={form.name}
               onChange={(e) => updateField('name', e.target.value)}
               disabled={mutating}
@@ -535,9 +536,8 @@ export function BaseProviderForm({
               {t('providersPage.form.apiKey')}
             </label>
             <div className={styles.passwordField}>
-              <input
+              <Input
                 id={`${fid}-apiKey`}
-                className={styles.passwordInput}
                 type={showSingleApiKey ? 'text' : 'password'}
                 value={form.apiKey}
                 onChange={(e) => updateField('apiKey', e.target.value)}
@@ -585,9 +585,8 @@ export function BaseProviderForm({
                 </span>
               ) : null}
             </label>
-            <input
+            <Input
               id={`${fid}-baseUrl`}
-              className={styles.input}
               value={form.baseUrl}
               onChange={(e) => updateField('baseUrl', e.target.value)}
               placeholder="https://api.example.com"
@@ -601,9 +600,8 @@ export function BaseProviderForm({
             <label className={styles.label} htmlFor={`${fid}-proxy`}>
               {t('providersPage.form.proxyUrl')}
             </label>
-            <input
+            <Input
               id={`${fid}-proxy`}
-              className={styles.input}
               value={form.proxyUrl}
               onChange={(e) => updateField('proxyUrl', e.target.value)}
               placeholder="http://127.0.0.1:7890"
@@ -618,9 +616,8 @@ export function BaseProviderForm({
               <label className={styles.label} htmlFor={`${fid}-prefix`}>
                 {t('providersPage.form.prefix')}
               </label>
-              <input
+              <Input
                 id={`${fid}-prefix`}
-                className={styles.input}
                 value={form.prefix}
                 onChange={(e) => updateField('prefix', e.target.value)}
                 disabled={mutating}
@@ -631,10 +628,9 @@ export function BaseProviderForm({
                 <label className={styles.label} htmlFor={`${fid}-prio`}>
                   {t('providersPage.form.priority')}
                 </label>
-                <input
+                <Input
                   id={`${fid}-prio`}
                   type="number"
-                  className={styles.input}
                   value={form.priority ?? ''}
                   onChange={(e) =>
                     updateField(
@@ -726,12 +722,10 @@ export function BaseProviderForm({
 
         {descriptor.supportsWebsockets ? (
           <label className={styles.checkboxRow}>
-            <input
-              type="checkbox"
-              className={styles.checkboxBox}
+            <SelectionCheckbox
               checked={form.websockets ?? false}
               disabled={mutating}
-              onChange={(e) => updateField('websockets', e.target.checked)}
+              onChange={(value) => updateField('websockets', value)}
             />
             <span className={styles.checkboxText}>
               <span>{t('providersPage.form.websockets')}</span>
@@ -741,12 +735,10 @@ export function BaseProviderForm({
 
         {descriptor.supportsDisabled ? (
           <label className={styles.checkboxRow}>
-            <input
-              type="checkbox"
-              className={styles.checkboxBox}
+            <SelectionCheckbox
               checked={form.disabled}
               disabled={mutating}
-              onChange={(e) => updateField('disabled', e.target.checked)}
+              onChange={(value) => updateField('disabled', value)}
             />
             <span className={styles.checkboxText}>
               <span>{t('providersPage.form.disabled')}</span>
@@ -757,12 +749,10 @@ export function BaseProviderForm({
 
         {supportsDisableCooling ? (
           <label className={styles.checkboxRow}>
-            <input
-              type="checkbox"
-              className={styles.checkboxBox}
+            <SelectionCheckbox
               checked={form.disableCooling ?? false}
               disabled={mutating}
-              onChange={(e) => updateField('disableCooling', e.target.checked)}
+              onChange={(value) => updateField('disableCooling', value)}
             />
             <span className={styles.checkboxText}>
               <span>{t('providersPage.form.disableCooling')}</span>
@@ -981,24 +971,20 @@ export function BaseProviderForm({
               />
             </div>
             <label className={styles.checkboxRow}>
-              <input
-                type="checkbox"
-                className={styles.checkboxBox}
+              <SelectionCheckbox
                 checked={form.cloak.strictMode}
                 disabled={mutating}
-                onChange={(e) => updateCloak('strictMode', e.target.checked)}
+                onChange={(value) => updateCloak('strictMode', value)}
               />
               <span className={styles.checkboxText}>
                 <span>{t('providersPage.form.cloakStrict')}</span>
               </span>
             </label>
             <label className={styles.checkboxRow}>
-              <input
-                type="checkbox"
-                className={styles.checkboxBox}
+              <SelectionCheckbox
                 checked={form.cloak.cacheUserId}
                 disabled={mutating}
-                onChange={(e) => updateCloak('cacheUserId', e.target.checked)}
+                onChange={(value) => updateCloak('cacheUserId', value)}
               />
               <span className={styles.checkboxText}>
                 <span>{t('providersPage.form.cloakCacheUserId')}</span>

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Checkbox as GlassCheckbox } from '@/components/liquid-glass/controls/Checkbox';
+import { useThemeStore } from '@/stores';
 
 export interface SelectionCheckboxProps {
   checked: boolean;
@@ -11,6 +13,7 @@ export interface SelectionCheckboxProps {
   labelClassName?: string;
 }
 
+/** Glass checkbox, monochrome fill (near-black light / near-white dark). Legacy props intact. */
 export function SelectionCheckbox({
   checked,
   onChange,
@@ -21,20 +24,40 @@ export function SelectionCheckbox({
   className = '',
   labelClassName = '',
 }: SelectionCheckboxProps) {
+  const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
+  const color = resolvedTheme === 'dark' ? '#fafafa' : '#18181b';
+  const glassControl = (
+    <GlassCheckbox
+      checked={checked}
+      onChange={onChange}
+      disabled={disabled}
+      size="sm"
+      color={color}
+      label={typeof label === 'string' ? label : (ariaLabel ?? '')}
+    />
+  );
+  const control =
+    typeof label === 'string' ? (
+      glassControl
+    ) : (
+      <span className="inline-flex [&_label]:sr-only!">{glassControl}</span>
+    );
   return (
-    <label
+    <span
       title={title}
-      className={`inline-flex cursor-pointer items-center gap-2 text-[13px] ${disabled ? 'cursor-not-allowed opacity-50' : ''} ${className}`}
+      className={`inline-flex items-center gap-2 ${disabled ? 'cursor-not-allowed opacity-50' : ''} ${className}`}
     >
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        aria-label={ariaLabel}
-        onChange={(event) => onChange(event.target.checked)}
-        className="size-3.5 accent-current"
-      />
-      {label && <span className={`text-muted ${labelClassName}`}>{label}</span>}
-    </label>
+      {control}
+      {label && typeof label !== 'string' && (
+        <span
+          className={`text-muted cursor-pointer text-[13px] ${labelClassName}`}
+          onClick={() => {
+            if (!disabled) onChange(!checked);
+          }}
+        >
+          {label}
+        </span>
+      )}
+    </span>
   );
 }

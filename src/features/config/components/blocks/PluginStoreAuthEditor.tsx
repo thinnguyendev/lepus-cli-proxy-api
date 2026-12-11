@@ -1,6 +1,8 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/ui/button';
+import { SelectionCheckbox } from '@/ui/checkbox';
+import { Input } from '@/ui/input';
 import { Select } from '@/ui/select';
 import type {
   PluginStoreAuthApplyTo,
@@ -130,15 +132,14 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
               <span>{t('config_management.visual.sections.system.store_auth_apply_to')}</span>
               <div className={styles.storeAuthCheckboxes}>
                 {PLUGIN_STORE_AUTH_APPLY_TO_OPTIONS.map((option) => (
-                  <label key={option.value} className={styles.storeAuthCheckbox}>
-                    <input
-                      type="checkbox"
-                      checked={rule.applyTo.includes(option.value)}
-                      disabled={disabled}
-                      onChange={() => toggleApplyTo(rule, option.value)}
-                    />
-                    <span>{t(option.labelKey)}</span>
-                  </label>
+                  <SelectionCheckbox
+                    key={option.value}
+                    className={styles.storeAuthCheckbox}
+                    checked={rule.applyTo.includes(option.value)}
+                    disabled={disabled}
+                    onChange={() => toggleApplyTo(rule, option.value)}
+                    label={<span>{t(option.labelKey)}</span>}
+                  />
                 ))}
               </div>
               <small>
@@ -149,8 +150,7 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
             {usesToken ? (
               <label className={styles.storeAuthField}>
                 <span>{t('config_management.visual.sections.system.store_auth_token_env')}</span>
-                <input
-                  className="input"
+                <Input
                   value={rule.tokenEnv}
                   placeholder="CLIPROXY_PLUGIN_STORE_TOKEN"
                   disabled={disabled}
@@ -165,8 +165,7 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
                   <span>
                     {t('config_management.visual.sections.system.store_auth_username_env')}
                   </span>
-                  <input
-                    className="input"
+                  <Input
                     value={rule.usernameEnv}
                     disabled={disabled}
                     onChange={(event) => updateRule(rule.id, { usernameEnv: event.target.value })}
@@ -176,8 +175,7 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
                   <span>
                     {t('config_management.visual.sections.system.store_auth_password_env')}
                   </span>
-                  <input
-                    className="input"
+                  <Input
                     value={rule.passwordEnv}
                     disabled={disabled}
                     onChange={(event) => updateRule(rule.id, { passwordEnv: event.target.value })}
@@ -192,8 +190,7 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
                   <span>
                     {t('config_management.visual.sections.system.store_auth_header_name')}
                   </span>
-                  <input
-                    className="input"
+                  <Input
                     value={rule.headerName}
                     placeholder="X-Plugin-Token"
                     disabled={disabled}
@@ -204,8 +201,7 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
                   <span>
                     {t('config_management.visual.sections.system.store_auth_header_value_env')}
                   </span>
-                  <input
-                    className="input"
+                  <Input
                     value={rule.headerValueEnv}
                     disabled={disabled}
                     onChange={(event) =>
@@ -216,15 +212,13 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
               </div>
             ) : null}
 
-            <label className={styles.storeAuthCheckbox}>
-              <input
-                type="checkbox"
-                checked={rule.allowInsecure}
-                disabled={disabled}
-                onChange={(event) => updateRule(rule.id, { allowInsecure: event.target.checked })}
-              />
-              <span>{t('config_management.visual.sections.system.store_auth_allow_insecure')}</span>
-            </label>
+            <SelectionCheckbox
+              className={styles.storeAuthCheckbox}
+              checked={rule.allowInsecure}
+              disabled={disabled}
+              onChange={(event) => updateRule(rule.id, { allowInsecure: event })}
+              label={<span>{t('config_management.visual.sections.system.store_auth_allow_insecure')}</span>}
+            />
           </div>
         );
       })}

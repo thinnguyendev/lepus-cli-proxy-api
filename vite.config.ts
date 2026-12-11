@@ -36,6 +36,10 @@ function getVersion(): string {
   return 'dev';
 }
 
+// Dev-only API proxy target (the Go backend). Override with VITE_API_PROXY_TARGET.
+// Never affects the production single-file build.
+const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8317';
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
@@ -47,6 +51,13 @@ export default defineConfig({
   ],
   define: {
     __APP_VERSION__: JSON.stringify(getVersion())
+  },
+  server: {
+    proxy: {
+      '/auth': { target: apiProxyTarget, changeOrigin: true },
+      '/v0': { target: apiProxyTarget, changeOrigin: true },
+      '/v8': { target: apiProxyTarget, changeOrigin: true }
+    }
   },
   resolve: {
     alias: {

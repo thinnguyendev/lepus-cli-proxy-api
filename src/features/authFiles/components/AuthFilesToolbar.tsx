@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { Input } from '@/ui/input';
 import { Select } from '@/ui/select';
 import { LoadingSpinner } from '@/ui/skeleton';
@@ -36,8 +37,8 @@ export type AuthFilesToolbarProps = {
 };
 
 /**
- * 工作区工具栏：搜索 · 状态分段 · 排序 · 显示设置 popover。
- * 「删除筛选结果」放在工具栏最右端——与限定它作用域的过滤器相邻（映射原则）。
+ * Workspace toolbar: search, status segments, sorting, and display settings.
+ * "Delete filtered results" stays at the far right, next to the filters that define its scope.
  */
 export function AuthFilesToolbar(props: AuthFilesToolbarProps) {
   const {
@@ -97,28 +98,28 @@ export function AuthFilesToolbar(props: AuthFilesToolbarProps) {
         />
       </div>
 
-      <div
-        className={styles.segmented}
-        role="group"
-        aria-label={t('auth_files.problem_filter_label')}
-      >
-        {statusFilterOptions.map((option) => {
-          const isActive = statusFilterMode === option.value;
-          const isProblem = option.value === 'problem';
-          return (
-            <button
-              key={option.value}
-              type="button"
-              className={`${styles.segment} ${isActive ? styles.segmentActive : ''} ${
-                isProblem ? styles.segmentProblem : ''
-              }`}
-              aria-pressed={isActive}
-              onClick={() => onStatusFilterChange(option.value)}
-            >
-              {option.label}
-            </button>
-          );
-        })}
+      <div className={styles.segmented}>
+        <GlassTabs
+          aria-label={t('auth_files.problem_filter_label')}
+          options={statusFilterOptions.map((option) => ({
+            value: option.value,
+            label:
+              option.value === 'problem' && statusFilterMode === 'problem' ? (
+                <span
+                  data-problem-label=""
+                  className="text-[var(--danger-color,var(--danger))]"
+                >
+                  {option.label}
+                </span>
+              ) : (
+                option.label
+              ),
+          }))}
+          value={statusFilterMode}
+          onValueChange={onStatusFilterChange}
+          size="sm"
+          className={styles.problemAccent}
+        />
       </div>
 
       <div className={styles.sort}>

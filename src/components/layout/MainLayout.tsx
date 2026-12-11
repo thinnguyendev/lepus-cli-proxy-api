@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode, type SVGProps } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SVGProps } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { MainRoutes } from '@/router/MainRoutes';
@@ -20,6 +20,14 @@ import {
 import { triggerHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { LANGUAGE_LABEL_KEYS, LANGUAGE_ORDER } from '@/utils/constants';
 import { isSupportedLanguage } from '@/utils/language';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
+import { GlassLayer } from '@/components/liquid-glass/glass-layer';
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuTrigger,
+} from '@/components/liquid-glass/glass-dropdown-menu';
 import { isSidebarToggleShortcut } from '@/utils/sidebarShortcut';
 import type { Theme } from '@/types';
 
@@ -201,84 +209,74 @@ function PluginIcon({ src }: { src: string }) {
 
 function IconButton({ label, onClick, children, active }: { label: string; onClick: () => void; children: ReactNode; active?: boolean }) {
   return (
-    <button
-      type="button"
+    <GlassButton
+      size="md"
+      icon={children}
       aria-label={label}
       title={label}
       aria-pressed={active}
       onClick={onClick}
-      className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-foreground"
-    >
-      {children}
-    </button>
+      className="size-10! px-0! text-muted"
+    />
   );
 }
 
-function Menu({ open, onClose, items, align = 'end' }: { open: boolean; onClose: () => void; items: { key: string; label: string; active?: boolean; onSelect: () => void }[]; align?: 'start' | 'end' }) {
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (event: MouseEvent) => {
-      if (!(event.target as HTMLElement).closest('[data-menu-root]')) onClose();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
+function HeaderMenu({ label, icon, items, active }: { label: string; icon: ReactNode; active?: boolean; items: { key: string; label: string; active?: boolean; onSelect: () => void }[] }) {
   return (
-    <div
-      role="menu"
-      className={`absolute top-full z-40 mt-1 min-w-36 overflow-hidden rounded-lg border border-border bg-background py-1 shadow-lg ${align === 'end' ? 'right-0' : 'left-0'}`}
-    >
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            item.onSelect();
-            onClose();
-          }}
-          className={`flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] transition-colors hover:bg-hover ${
-            item.active ? 'font-medium text-foreground' : 'text-muted'
-          }`}
-        >
-          {item.label}
-          {item.active && (
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="ml-auto size-3.5" aria-hidden>
-              <path d="m5 13 4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          )}
-        </button>
-      ))}
-    </div>
+    <GlassDropdownMenu>
+      <GlassDropdownMenuTrigger
+        aria-label={label}
+        title={label}
+        aria-pressed={active}
+        className="size-10! px-0! text-muted"
+      >
+        {icon}
+      </GlassDropdownMenuTrigger>
+      <GlassDropdownMenuContent align="end">
+        {items.map((item) => (
+          <GlassDropdownMenuItem key={item.key} onSelect={item.onSelect}>
+            {item.label}
+            {item.active && (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="ml-auto size-3.5" aria-hidden>
+                <path d="m5 13 4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
+          </GlassDropdownMenuItem>
+        ))}
+      </GlassDropdownMenuContent>
+    </GlassDropdownMenu>
   );
 }
 
-function NavLinkRow({ item, collapsed, onNavigate }: { item: NavItem; collapsed: boolean; onNavigate?: () => void }) {
+function NavLinkRow({
+  item,
+  collapsed,
+  active = false,
+  onNavigate,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  active?: boolean;
+  onNavigate?: () => void;
+}) {
   return (
     <NavLink
       to={item.path}
       end={item.path === '/'}
       title={collapsed ? item.label : undefined}
       onClick={onNavigate}
-      className={({ isActive }) =>
-        `group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors ${
-          isActive ? 'bg-hover font-medium text-foreground' : 'text-muted hover:bg-hover/60 hover:text-foreground'
-        } ${collapsed ? 'justify-center px-0' : ''}`
-      }
+      className={`group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-colors ${
+        active
+          ? 'font-medium text-foreground'
+          : 'text-muted hover:bg-hover/60 hover:text-foreground'
+      } ${collapsed ? 'justify-center px-0' : ''}`}
     >
-      {item.icon}
-      {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+      {item.icon && <span className="relative z-20 flex shrink-0">{item.icon}</span>}
+      {!collapsed && <span className="relative z-20 min-w-0 flex-1 truncate">{item.label}</span>}
       {!collapsed && typeof item.badge === 'number' && (
-        <span className="rounded-full border border-border px-1.5 text-[11px] leading-4 text-faint">{item.badge}</span>
+        <span className="relative z-20 rounded-full border border-border px-1.5 text-[11px] leading-4 text-faint">
+          {item.badge}
+        </span>
       )}
     </NavLink>
   );
@@ -304,8 +302,10 @@ export function MainLayout() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
-  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const navGlassRef = useRef<HTMLDivElement | null>(null);
+  const restRef = useRef<HTMLSpanElement | null>(null);
+  const [restBox, setRestBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  const [restPlaced, setRestPlaced] = useState(false);
   const [authFilesCount, setAuthFilesCount] = useState<number | null>(null);
   const [pluginResources, setPluginResources] = useState<PluginResourceEntry[]>([]);
   const [openDrawers, setOpenDrawers] = useState<Set<string>>(() => new Set());
@@ -421,7 +421,7 @@ export function MainLayout() {
               { path: '/plugin-store', label: t('nav.plugin_store'), icon: icons.store },
             ]
           : []),
-        { path: '/system', label: t('nav.system'), icon: icons.system },
+        { path: '/system', label: t('nav.system_info'), icon: icons.system },
         ...(canManage ? [{ path: '/users', label: t('users.nav', 'Users'), icon: icons.users }] : []),
       ],
     },
@@ -435,6 +435,98 @@ export function MainLayout() {
     },
   ];
 
+  const navPathMatches = (path: string) => {
+    const current = location.pathname.toLowerCase();
+    const target = path.toLowerCase();
+    if (target === '/') return current === '/';
+    if (current === target) return true;
+    const endSlashPosition = target.endsWith('/') ? target.length - 1 : target.length;
+    return current.startsWith(target) && current.charAt(endSlashPosition) === '/';
+  };
+  const navPaths = [
+    ...groups.flatMap((group) => group.items.map((item) => item.path)),
+    ...pluginResources.map((entry) => entry.route),
+  ];
+  const activePath = navPaths.filter(navPathMatches).sort((a, b) => b.length - a.length)[0] ?? null;
+
+  useLayoutEffect(() => {
+    const container = navGlassRef.current;
+    if (!container) {
+      setRestBox(null);
+      return;
+    }
+
+    const updateRestBox = () => {
+      const active = container.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!active) {
+        setRestBox(null);
+        return;
+      }
+      const containerRect = container.getBoundingClientRect();
+      const activeRect = active.getBoundingClientRect();
+      const next = {
+        top: activeRect.top - containerRect.top,
+        left: activeRect.left - containerRect.left,
+        width: activeRect.width,
+        height: activeRect.height,
+      };
+      setRestBox((previous) =>
+        previous &&
+        Math.abs(previous.top - next.top) < 0.5 &&
+        Math.abs(previous.left - next.left) < 0.5 &&
+        Math.abs(previous.width - next.width) < 0.5 &&
+        Math.abs(previous.height - next.height) < 0.5
+          ? previous
+          : next,
+      );
+    };
+
+    updateRestBox();
+    const observer = new ResizeObserver(updateRestBox);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [activePath, collapsed]);
+
+  useLayoutEffect(() => {
+    if (!restBox) return;
+    const frame = requestAnimationFrame(() => {
+      restRef.current?.dispatchEvent(new Event('glass-measure'));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [restBox]);
+
+  useLayoutEffect(() => {
+    if (!restBox || restPlaced) return;
+    const frame = requestAnimationFrame(() => setRestPlaced(true));
+    return () => cancelAnimationFrame(frame);
+  }, [restBox, restPlaced]);
+
+  useEffect(() => {
+    if (!restBox || !restPlaced) return;
+    const host = restRef.current;
+    if (!host) return;
+
+    let frame = 0;
+    let stopped = false;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+      host.removeEventListener('transitionend', stop);
+    };
+    const measure = () => {
+      if (stopped) return;
+      host.dispatchEvent(new Event('glass-measure'));
+      frame = requestAnimationFrame(measure);
+    };
+    const timeout = window.setTimeout(stop, 600);
+    host.addEventListener('transitionend', stop);
+    frame = requestAnimationFrame(measure);
+
+    return stop;
+  }, [restBox, restPlaced]);
+
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className={`flex h-14 items-center gap-2 border-b border-border px-4 ${collapsed ? 'justify-center px-2' : ''}`}>
@@ -447,76 +539,110 @@ export function MainLayout() {
         )}
       </div>
       <nav className="flex-1 overflow-y-auto px-2 py-3">
-        {groups.map((group) => (
-          <div key={group.id} className="mb-4">
-            {!collapsed && (
-              <p className="mb-1 px-2.5 text-[11px] font-medium uppercase tracking-wider text-faint">{group.label}</p>
-            )}
-            <div className="flex flex-col gap-0.5">
-              {group.items.map((item) => (
-                <NavLinkRow key={item.path} item={item} collapsed={collapsed} />
-              ))}
+        <div ref={navGlassRef} className="relative isolate flex flex-col">
+          <span
+            ref={restRef}
+            aria-hidden
+            data-glass-host=""
+            className={`pointer-events-none absolute left-0 top-0 z-10 rounded-xl border border-black/10 bg-white/50 backdrop-blur-md dark:border-white/15 dark:bg-white/10 dark:[--glass-tint:#27272a] ${
+              restPlaced
+                ? 'transition-[transform,width,height] duration-[420ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none'
+                : 'transition-none'
+            }`}
+            style={
+              restBox
+                ? {
+                    width: restBox.width,
+                    height: restBox.height,
+                    transform: `translate3d(${restBox.left}px, ${restBox.top}px, 0)`,
+                  }
+                : { display: 'none' }
+            }
+          >
+            <GlassLayer material="clear" swell={false} slack={{ y: 1200 }} pulse={activePath} />
+          </span>
+          {groups.map((group) => (
+            <div key={group.id} className="mb-4">
+              {!collapsed && (
+                <p className="mb-1 px-2.5 text-[11px] font-medium uppercase tracking-wider text-faint">{group.label}</p>
+              )}
+              <div className="flex flex-col gap-0.5">
+                {group.items.map((item) => (
+                  <NavLinkRow
+                    key={item.path}
+                    item={item}
+                    collapsed={collapsed}
+                    active={item.path === activePath}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
-        {pluginGroups.length > 0 && (
-          <div className="mb-4">
-            {!collapsed && (
-              <p className="mb-1 px-2.5 text-[11px] font-medium uppercase tracking-wider text-faint">
-                {t('nav_groups.plugins', 'Plugins')}
-              </p>
-            )}
-            <div className="flex flex-col gap-0.5">
-              {pluginGroups.map((group) => {
-                const logo = resolvePluginAssetURL(group.entries[0]?.pluginLogo ?? '', apiBase);
-                if (group.entries.length === 1) {
+          ))}
+          {pluginGroups.length > 0 && (
+            <div className="mb-4">
+              {!collapsed && (
+                <p className="mb-1 px-2.5 text-[11px] font-medium uppercase tracking-wider text-faint">
+                  {t('nav_groups.plugins', 'Plugins')}
+                </p>
+              )}
+              <div className="flex flex-col gap-0.5">
+                {pluginGroups.map((group) => {
+                  const logo = resolvePluginAssetURL(group.entries[0]?.pluginLogo ?? '', apiBase);
+                  if (group.entries.length === 1) {
+                    return (
+                      <NavLinkRow
+                        key={group.pluginID}
+                        item={{ path: group.entries[0].route, label: group.entries[0].label, icon: <PluginIcon src={logo} /> }}
+                        collapsed={collapsed}
+                        active={group.entries[0].route === activePath}
+                      />
+                    );
+                  }
+                  const drawerID = `plugin-${group.pluginID}`;
+                  const open = openDrawers.has(drawerID);
                   return (
-                    <NavLinkRow
-                      key={group.pluginID}
-                      item={{ path: group.entries[0].route, label: group.entries[0].label, icon: <PluginIcon src={logo} /> }}
-                      collapsed={collapsed}
-                    />
-                  );
-                }
-                const drawerID = `plugin-${group.pluginID}`;
-                const open = openDrawers.has(drawerID);
-                return (
-                  <div key={group.pluginID}>
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() =>
-                        setOpenDrawers((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(drawerID)) next.delete(drawerID);
-                          else next.add(drawerID);
-                          return next;
-                        })
-                      }
-                      className={`group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-muted transition-colors hover:bg-hover/60 hover:text-foreground ${collapsed ? 'justify-center px-0' : ''}`}
-                      title={collapsed ? group.pluginTitle : undefined}
-                    >
-                      <PluginIcon src={logo} />
-                      {!collapsed && (
-                        <>
-                          <span className="min-w-0 flex-1 truncate text-left">{group.pluginTitle}</span>
-                          {icons.chevron}
-                        </>
+                    <div key={group.pluginID}>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() =>
+                          setOpenDrawers((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(drawerID)) next.delete(drawerID);
+                            else next.add(drawerID);
+                            return next;
+                          })
+                        }
+                        className={`group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-muted transition-colors hover:bg-hover/60 hover:text-foreground ${collapsed ? 'justify-center px-0' : ''}`}
+                        title={collapsed ? group.pluginTitle : undefined}
+                      >
+                        <PluginIcon src={logo} />
+                        {!collapsed && (
+                          <>
+                            <span className="min-w-0 flex-1 truncate text-left">{group.pluginTitle}</span>
+                            {icons.chevron}
+                          </>
+                        )}
+                      </button>
+                      {open && !collapsed && (
+                        <div className="ml-4 mt-0.5 flex flex-col gap-0.5 border-l border-border pl-2">
+                          {group.entries.map((entry) => (
+                            <NavLinkRow
+                              key={entry.route}
+                              item={{ path: entry.route, label: entry.label, icon: null }}
+                              collapsed={false}
+                              active={entry.route === activePath}
+                            />
+                          ))}
+                        </div>
                       )}
-                    </button>
-                    {open && !collapsed && (
-                      <div className="ml-4 mt-0.5 flex flex-col gap-0.5 border-l border-border pl-2">
-                        {group.entries.map((entry) => (
-                          <NavLinkRow key={entry.route} item={{ path: entry.route, label: entry.label, icon: null }} collapsed={false} />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </nav>
       <div className="border-t border-border p-2">
         <button
@@ -559,44 +685,34 @@ export function MainLayout() {
           <IconButton label={t('header.refresh', 'Refresh')} onClick={() => triggerHeaderRefresh()}>
             {icons.refresh}
           </IconButton>
-          <div className="relative" data-menu-root>
-            <IconButton label={t('header.language', 'Language')} onClick={() => { setLanguageMenuOpen((p) => !p); setThemeMenuOpen(false); }} active={languageMenuOpen}>
-              {icons.language}
-            </IconButton>
-            <Menu
-              open={languageMenuOpen}
-              onClose={() => setLanguageMenuOpen(false)}
-              items={LANGUAGE_ORDER.map((lang) => ({
-                key: lang,
-                label: t(LANGUAGE_LABEL_KEYS[lang]),
-                active: lang === language,
-                onSelect: () => {
-                  if (isSupportedLanguage(lang)) setLanguage(lang);
-                },
-              }))}
-            />
-          </div>
-          <div className="relative" data-menu-root>
-            <IconButton label={t('header.theme', 'Theme')} onClick={() => { setThemeMenuOpen((p) => !p); setLanguageMenuOpen(false); }} active={themeMenuOpen}>
-              {themeIcon}
-            </IconButton>
-            <Menu
-              open={themeMenuOpen}
-              onClose={() => setThemeMenuOpen(false)}
-              items={(['auto', 'white', 'dark'] as Theme[]).map((key) => ({
-                key,
-                label: t(`theme.${key}`, key),
-                active: theme === key,
-                onSelect: () => setTheme(key),
-              }))}
-            />
-          </div>
+          <HeaderMenu
+            label={t('header.language', 'Language')}
+            icon={icons.language}
+            items={LANGUAGE_ORDER.map((lang) => ({
+              key: lang,
+              label: t(LANGUAGE_LABEL_KEYS[lang]),
+              active: lang === language,
+              onSelect: () => {
+                if (isSupportedLanguage(lang)) setLanguage(lang);
+              },
+            }))}
+          />
+          <HeaderMenu
+            label={t('header.theme', 'Theme')}
+            icon={themeIcon}
+            items={(['auto', 'white', 'dark'] as Theme[]).map((key) => ({
+              key,
+              label: t(`theme.${key}`, key),
+              active: theme === key,
+              onSelect: () => setTheme(key),
+            }))}
+          />
           <IconButton label={t('header.logout', 'Log out')} onClick={logout}>
             {icons.logout}
           </IconButton>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto bg-background">
-          <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
+          <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
             <MainRoutes />
           </div>
         </main>

@@ -12,7 +12,11 @@ import { apiClient } from '@/services/api/client';
 import { useConfigStore } from './useConfigStore';
 import { useModelsStore } from './useModelsStore';
 import { useQuotaStore } from './useQuotaStore';
-import { detectApiBaseFromLocation, normalizeApiBase } from '@/utils/connection';
+import {
+  detectApiBaseFromLocation,
+  isLocalAuthBypassEnabled,
+  normalizeApiBase,
+} from '@/utils/connection';
 
 import {
   getLocalUser,
@@ -23,6 +27,8 @@ import {
 import { mountLegacyPanel } from '@/services/legacyPanel';
 
 interface AuthStoreState extends AuthState {
+  /** True while the local-environment auth bypass is active (no credentials at all). */
+  authBypass: boolean;
   localAuth: boolean;
   localUser: LocalUser | null;
   localLogin: (email: string, password: string) => Promise<void>;
@@ -44,6 +50,7 @@ let restoreSessionPromise: Promise<boolean> | null = null;
 export const useAuthStore = create<AuthStoreState>()(
   persist(
     (set, get) => ({
+      authBypass: false,
       localAuth: false,
       localUser: null,
       refreshLocalUser: async () => {
@@ -75,6 +82,25 @@ export const useAuthStore = create<AuthStoreState>()(
         if (restoreSessionPromise) return restoreSessionPromise;
 
         restoreSessionPromise = (async () => {
+          // Local environment: skip authentication entirely, no backend probe needed.
+          if (isLocalAuthBypassEnabled()) {
+            const apiBase = normalizeApiBase(detectApiBaseFromLocation());
+            apiClient.setCookieAuth(false);
+            apiClient.setConfig({ apiBase, managementKey: '' });
+            set({
+              authBypass: true,
+              localAuth: false,
+              localUser: null,
+              isAuthenticated: true,
+              apiBase,
+              managementKey: '',
+              rememberPassword: false,
+              connectionStatus: 'connected',
+            });
+            localStorage.removeItem('isLoggedIn');
+            return true;
+          }
+
           const status = await localRequest<{ enabled: boolean; mode: string }>(
             '/auth/status'
           ).catch(() => null);
@@ -196,6 +222,7 @@ export const useAuthStore = create<AuthStoreState>()(
         useQuotaStore.getState().clearQuotaCache();
         resetCsrfToken();
         set({
+          authBypass: false,
           localUser: null,
           isAuthenticated: false,
           apiBase: '',
@@ -290,6 +317,10 @@ if (typeof window !== 'undefined') {
   let sessionCheck: Promise<void> | null = null;
   window.addEventListener('unauthorized', () => {
     const state = useAuthStore.getState();
+    // The local bypass has no credentials to invalidate; a 401 must not tear down the session.
+    if (state.authBypass) {
+      return;
+    }
     if (!state.localAuth) {
       state.logout();
       return;

@@ -1,5 +1,9 @@
-import { useEffect, useId, type PropsWithChildren, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import type { CSSProperties, PropsWithChildren, ReactNode } from 'react';
+import {
+  GlassDialog,
+  GlassDialogContent,
+  GlassDialogTitle,
+} from '@/components/liquid-glass/glass-dialog';
 
 export interface ModalProps {
   open: boolean;
@@ -13,6 +17,7 @@ export interface ModalProps {
   children?: ReactNode;
 }
 
+/** Glass-backed dialog pane. Legacy props (`width`, `footer`, `closeDisabled`) intact. */
 export function Modal({
   open,
   onClose,
@@ -23,50 +28,33 @@ export function Modal({
   closeDisabled = false,
   children,
 }: PropsWithChildren<ModalProps>) {
-  const titleId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !closeDisabled) onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose, closeDisabled]);
-
-  if (!open) return null;
-
-  const widthStyle =
+  const maxWidth =
     typeof width === 'number'
-      ? { maxWidth: `${width}px` }
+      ? `${width}px`
       : width === 'sm'
-        ? { maxWidth: '24rem' }
+        ? '24rem'
         : width === 'lg'
-          ? { maxWidth: '42rem' }
+          ? '42rem'
           : width === 'md'
-            ? { maxWidth: '32rem' }
-            : { maxWidth: width };
+            ? '32rem'
+            : width;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !closeDisabled) onClose();
+  // The pane's baked width is a class; an inline style beats it regardless of CSS order.
+  const widthStyle: CSSProperties = { width: `min(${maxWidth}, calc(100% - 2rem))` };
+
+  return (
+    <GlassDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
       }}
+      dismissible={!closeDisabled}
+      closeOnOutsidePress={!closeDisabled}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
-        className={`w-full rounded-xl border border-border bg-background shadow-2xl ${className}`}
-        style={widthStyle}
-      >
+      <GlassDialogContent className={className} style={widthStyle}>
         {title && (
-          <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-            <h2 id={titleId} className="text-[15px] font-semibold">
-              {title}
-            </h2>
+          <header className="flex items-center justify-between gap-3">
+            <GlassDialogTitle>{title}</GlassDialogTitle>
             <button
               type="button"
               onClick={() => {
@@ -82,10 +70,9 @@ export function Modal({
             </button>
           </header>
         )}
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <footer className="flex justify-end gap-2 border-t border-border px-5 py-3">{footer}</footer>}
-      </div>
-    </div>,
-    document.body,
+        <div className="max-h-[70vh] overflow-y-auto">{children}</div>
+        {footer && <footer className="flex flex-wrap justify-end gap-2">{footer}</footer>}
+      </GlassDialogContent>
+    </GlassDialog>
   );
 }

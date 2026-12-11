@@ -1,14 +1,26 @@
-import { useState, type HTMLAttributes, type PropsWithChildren, type ReactNode } from 'react';
+import { useState, type PropsWithChildren, type ReactNode } from 'react';
+import {
+  GlassAccordion,
+  GlassAccordionContent,
+  GlassAccordionItem,
+  GlassAccordionTrigger,
+} from '@/components/liquid-glass/glass-accordion';
 
-interface CollapsibleProps extends HTMLAttributes<HTMLDetailsElement> {
+const ITEM_VALUE = 'collapsible-item';
+
+interface CollapsibleProps {
   label: ReactNode;
   hint?: ReactNode;
   defaultOpen?: boolean;
   open?: boolean;
-  onToggle?: (event: React.SyntheticEvent<HTMLDetailsElement>) => void;
+  /** Receives the next open state (the legacy `SyntheticEvent` form is gone). */
+  onToggle?: (open: boolean) => void;
   flush?: boolean;
+  className?: string;
+  id?: string;
 }
 
+/** Glass accordion tile standing in for the legacy <details> collapsible. Legacy props intact. */
 export function Collapsible({
   label,
   hint,
@@ -18,40 +30,37 @@ export function Collapsible({
   flush,
   children,
   className,
-  ...rest
+  id,
 }: PropsWithChildren<CollapsibleProps>) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const resolvedOpen = open ?? uncontrolledOpen;
 
   return (
-    <details
-      className={`rounded-lg border border-border bg-surface ${className ?? ''}`}
-      open={resolvedOpen}
-      onToggle={(event) => {
+    <GlassAccordion
+      id={id}
+      variant="tiles"
+      collapsible
+      value={resolvedOpen ? [ITEM_VALUE] : []}
+      onValueChange={(value) => {
+        const next = value.includes(ITEM_VALUE);
         if (open === undefined) {
-          setUncontrolledOpen(event.currentTarget.open);
+          setUncontrolledOpen(next);
         }
-        onToggle?.(event);
+        onToggle?.(next);
       }}
-      {...rest}
+      className={className}
     >
-      <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-4 py-3 text-[13px] font-medium [&::-webkit-details-marker]:hidden">
-        <span className="flex items-center gap-2">
-          <span>{label}</span>
-          {hint ? <span className="text-xs text-faint">{hint}</span> : null}
-        </span>
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          aria-hidden
-          className="size-4 text-faint transition-transform [[open]>&]:rotate-180"
-        >
-          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </summary>
-      <div className={flush ? '' : 'border-t border-border px-4 py-3'}>{children}</div>
-    </details>
+      <GlassAccordionItem value={ITEM_VALUE}>
+        <GlassAccordionTrigger>
+          <span className="flex items-center gap-2 text-[13px] font-medium">
+            <span>{label}</span>
+            {hint ? <span className="text-xs text-faint">{hint}</span> : null}
+          </span>
+        </GlassAccordionTrigger>
+        <GlassAccordionContent className={flush ? 'p-0!' : undefined}>
+          {children}
+        </GlassAccordionContent>
+      </GlassAccordionItem>
+    </GlassAccordion>
   );
 }

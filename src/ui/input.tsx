@@ -1,6 +1,9 @@
 import { forwardRef, useId, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 
+// Flat fields: drop the glass drop shadow (WebGL optics) and the pre-WebGL fallback shadow.
+const FLAT_OPTICS = { shadow: 0 };
+
 export interface InputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'onChange' | 'value' | 'defaultValue'> {
   value?: string | number;
@@ -61,7 +64,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       value={value === undefined ? undefined : String(value)}
       onValueChange={onValueChange}
       aria-invalid={invalid || Boolean(error) || undefined}
-      className={`w-full ${className}`}
+      optics={FLAT_OPTICS}
+      className={`w-full shadow-none! ${className}`}
       {...rest}
     />
   );

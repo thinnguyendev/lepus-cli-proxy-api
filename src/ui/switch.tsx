@@ -12,7 +12,7 @@ export interface ToggleSwitchProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
-/** Glass switch, monochrome track (near-black light / near-white dark). Legacy props intact. */
+/** Glass switch, monochrome track. Dark uses a smoky track so the white glass knob stays visible. */
 export function ToggleSwitch({
   checked,
   onChange,
@@ -23,18 +23,28 @@ export function ToggleSwitch({
   size = 'sm',
 }: ToggleSwitchProps) {
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
-  const color = resolvedTheme === 'dark' ? '#fafafa' : '#18181b';
-  const control = (
-    <GlassSwitch
-      checked={checked}
-      onChange={onChange}
-      disabled={disabled}
-      size={size}
-      color={color}
-      label={typeof label === 'string' ? label : (ariaLabel ?? '')}
-      labelSide={labelPosition}
-    />
+  const color = resolvedTheme === 'dark' ? '#52525b' : '#18181b';
+  // The vendored switch fades to opacity-40 when disabled; on the monochrome theme that reads
+  // as nearly invisible. It accepts no className, so override through the wrapper (`!` wins).
+  const glassControl = (
+    <span className="inline-flex [&_button]:disabled:opacity-60!">
+      <GlassSwitch
+        checked={checked}
+        onChange={onChange}
+        disabled={disabled}
+        size={size}
+        color={color}
+        label={typeof label === 'string' ? label : (ariaLabel ?? '')}
+        labelSide={labelPosition}
+      />
+    </span>
   );
+  const control =
+    typeof label === 'string' ? (
+      glassControl
+    ) : (
+      <span className="inline-flex [&_label]:sr-only!">{glassControl}</span>
+    );
   if (label && typeof label !== 'string') {
     return (
       <span className="inline-flex items-center gap-2">

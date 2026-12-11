@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconFilterAll } from '@/components/ui/icons';
+import { Tabs } from '@/ui/tabs';
 import {
   getAuthFileIcon,
   getThemeSurfaceIconBackground,
@@ -20,8 +21,8 @@ export type ProviderTabsProps = {
 };
 
 /**
- * 提供商过滤 tabs：水平排布，支持鼠标滚轮与触屏横向滚动。
- * 品牌色只出现在图标上，激活态是文字 + 2px 墨色下划线。
+ * Provider filter tabs backed by GlassTabs. Brand colors stay on the icons only;
+ * the glass lens carries the active state.
  */
 export function ProviderTabs({
   types,
@@ -42,45 +43,48 @@ export function ProviderTabs({
     return () => strip.removeEventListener('wheel', onWheel);
   }, []);
 
-  return (
-    <div ref={tabsRef} className={styles.tabs} role="group" aria-label={t('auth_files.filter_all')}>
-      {types.map((type) => {
-        const isActive = active === type;
-        const label = type === 'all' ? t('auth_files.filter_all') : getTypeLabel(t, type);
-        const iconSrc = type === 'all' ? null : getAuthFileIcon(type, resolvedTheme);
+  const options = types.map((type) => {
+    const label = type === 'all' ? t('auth_files.filter_all') : getTypeLabel(t, type);
+    const iconSrc = type === 'all' ? null : getAuthFileIcon(type, resolvedTheme);
+    const icon =
+      type === 'all' ? (
+        <IconFilterAll className={styles.tabGlyph} size={15} />
+      ) : (
+        <span
+          className={styles.tabIconWrap}
+          style={
+            isThemeSurfaceIconProvider(type)
+              ? { background: getThemeSurfaceIconBackground(resolvedTheme) }
+              : undefined
+          }
+        >
+          {iconSrc ? (
+            <img src={iconSrc} alt="" className={styles.tabIcon} />
+          ) : (
+            <span className={styles.tabIconFallback}>{label.slice(0, 1).toUpperCase()}</span>
+          )}
+        </span>
+      );
+    return {
+      value: type,
+      icon,
+      label: (
+        <span className="flex items-center gap-1.5">
+          <span className={styles.tabLabel}>{label}</span>
+          <span className={styles.tabCount}>{counts[type] ?? 0}</span>
+        </span>
+      ),
+    };
+  });
 
-        return (
-          <button
-            key={type}
-            type="button"
-            className={`${styles.tab} ${isActive ? styles.tabActive : ''}`}
-            aria-pressed={isActive}
-            onClick={() => onChange(type)}
-          >
-            {type === 'all' ? (
-              <IconFilterAll className={styles.tabGlyph} size={15} />
-            ) : (
-              <span
-                className={styles.tabIconWrap}
-                style={
-                  // 与 AI 提供商界面一致：Kimi 图标底座随主题切换颜色
-                  isThemeSurfaceIconProvider(type)
-                    ? { background: getThemeSurfaceIconBackground(resolvedTheme) }
-                    : undefined
-                }
-              >
-                {iconSrc ? (
-                  <img src={iconSrc} alt="" className={styles.tabIcon} />
-                ) : (
-                  <span className={styles.tabIconFallback}>{label.slice(0, 1).toUpperCase()}</span>
-                )}
-              </span>
-            )}
-            <span className={styles.tabLabel}>{label}</span>
-            <span className={styles.tabCount}>{counts[type] ?? 0}</span>
-          </button>
-        );
-      })}
+  return (
+    <div ref={tabsRef} className={styles.tabs}>
+      <Tabs
+        options={options}
+        value={active}
+        onChange={onChange}
+        aria-label={t('auth_files.filter_all')}
+      />
     </div>
   );
 }

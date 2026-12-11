@@ -1,27 +1,27 @@
 import type { HTMLAttributes, PropsWithChildren, ReactNode } from 'react';
+import { GlassCard } from '@/components/liquid-glass/glass-card';
 
 interface LegacyCardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
   title?: ReactNode;
   extra?: ReactNode;
 }
 
-/** Card. Supports both the compound API and the legacy `title`/`extra` props. */
+/** Glass-backed card. Supports both the compound API and the legacy `title`/`extra` props. */
 export function Card({ title, extra, children, className = '', ...rest }: PropsWithChildren<LegacyCardProps>) {
-  if (title || extra) {
-    return (
-      <section className={`rounded-xl border border-border bg-surface ${className}`} {...rest}>
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <h2 className="text-[15px] font-semibold leading-6">{title}</h2>
-          {extra && <div className="flex shrink-0 items-center gap-2">{extra}</div>}
-        </header>
-        <div className="px-5 py-4">{children}</div>
-      </section>
-    );
-  }
   return (
-    <section className={`rounded-xl border border-border bg-surface ${className}`} {...rest}>
-      {children}
-    </section>
+    <GlassCard className={`rounded-xl ${className}`} {...rest}>
+      {title || extra ? (
+        <>
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+            <h2 className="text-[15px] font-semibold leading-6">{title}</h2>
+            {extra && <div className="flex shrink-0 items-center gap-2">{extra}</div>}
+          </header>
+          <div className="px-5 py-4">{children}</div>
+        </>
+      ) : (
+        children
+      )}
+    </GlassCard>
   );
 }
 

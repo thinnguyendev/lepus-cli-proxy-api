@@ -43,7 +43,10 @@ export function Button({
         ) : undefined
       }
       disabled={disabled || loading}
-      className={`${variantClasses[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      // The vendored glass button fades the whole pill to opacity-40 when disabled; on this
+      // monochrome theme (white pill on a white page) that renders the label nearly invisible.
+      // opacity-60 keeps the disabled cue while staying legible. `!` beats the baked-in class.
+      className={`${variantClasses[variant]} disabled:opacity-60! ${fullWidth ? 'w-full' : ''} ${className}`}
       onClick={(event) => {
         if (!loading && !disabled) {
           onClick?.(event as unknown as MouseEvent<HTMLButtonElement>);

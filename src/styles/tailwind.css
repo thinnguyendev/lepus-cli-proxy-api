@@ -77,13 +77,16 @@ body {
   color: var(--bg);
 }
 
-/* One focus ring for the whole app. */
-:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
-[data-theme='dark'] :focus-visible {
-  outline-color: var(--fg);
+/* One focus ring for the whole app. Kept in the base layer so components with
+   their own ring (liquid-glass `outline-none` / `focus-visible:outline-*`) win. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
+  }
+  [data-theme='dark'] :focus-visible {
+    outline-color: var(--fg);
+  }
 }
 
 *::-webkit-scrollbar {

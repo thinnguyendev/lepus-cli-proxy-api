@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/ui/button';
+import { SelectionCheckbox } from '@/ui/checkbox';
 import { EmptyState } from '@/ui/empty';
 import { Input } from '@/ui/input';
 import { Modal } from '@/ui/modal';
@@ -388,15 +389,13 @@ function PluginInstallOptionsModal({
                 ariaLabel={t('plugin_store.install_version_release_select')}
               />
               {hasPrereleaseVersions ? (
-                <label className={styles.installVersionCheckbox}>
-                  <input
-                    type="checkbox"
-                    checked={showPrerelease}
-                    onChange={(event) => setShowPrerelease(event.target.checked)}
-                    disabled={installing}
-                  />
-                  <span>{t('plugin_store.install_version_show_prerelease')}</span>
-                </label>
+                <SelectionCheckbox
+                  className={styles.installVersionCheckbox}
+                  checked={showPrerelease}
+                  onChange={setShowPrerelease}
+                  disabled={installing}
+                  label={<span>{t('plugin_store.install_version_show_prerelease')}</span>}
+                />
               ) : null}
             </div>
           ) : null}

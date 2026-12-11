@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState, useCallback, type ReactNode } from
 import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/ui/button';
+import { SelectionCheckbox } from '@/ui/checkbox';
 import { Input, Field } from '@/ui/input';
 import { Select } from '@/ui/select';
 import { useAuthStore, useLanguageStore, useNotificationStore } from '@/stores';
@@ -222,12 +223,7 @@ export function LoginPage() {
         </div>
 
         <label className="mb-3 flex cursor-pointer items-center gap-2 text-[13px] text-muted">
-          <input
-            type="checkbox"
-            checked={showCustomBase}
-            onChange={(e) => setShowCustomBase(e.target.checked)}
-            className="size-3.5 accent-current"
-          />
+          <SelectionCheckbox checked={showCustomBase} onChange={setShowCustomBase} />
           {t('login.custom_connection_label')}
         </label>
 
@@ -262,12 +258,7 @@ export function LoginPage() {
         </Field>
 
         <label className="mb-4 flex cursor-pointer items-center gap-2 text-[13px] text-muted">
-          <input
-            type="checkbox"
-            checked={rememberPassword}
-            onChange={(e) => setRememberPassword(e.target.checked)}
-            className="size-3.5 accent-current"
-          />
+          <SelectionCheckbox checked={rememberPassword} onChange={setRememberPassword} />
           {t('login.remember_password_label')}
         </label>
 

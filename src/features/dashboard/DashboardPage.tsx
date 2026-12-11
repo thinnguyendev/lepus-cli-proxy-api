@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/stores';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
@@ -181,18 +182,12 @@ export function DashboardPage() {
           </h1>
           <p className="mt-1 text-[13px] text-muted">{heroMetaLine}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link
-              to="/ai-providers"
-              className="inline-flex h-10 items-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-85"
-            >
-              {t('dashboard.cta_manage_providers')}
-            </Link>
-            <Link
-              to="/logs"
-              className="inline-flex h-10 items-center rounded-lg border border-border px-5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
-            >
-              {t('dashboard.cta_inspect_logs')} →
-            </Link>
+            <GlassButton asChild material="tinted" className="bg-primary text-primary-foreground">
+              <Link to="/ai-providers">{t('dashboard.cta_manage_providers')}</Link>
+            </GlassButton>
+            <GlassButton asChild className="text-muted">
+              <Link to="/logs">{t('dashboard.cta_inspect_logs')} →</Link>
+            </GlassButton>
           </div>
         </div>
 

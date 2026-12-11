@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SelectionCheckbox } from '@/ui/checkbox';
 import { Collapsible } from '@/ui/collapsible';
+import { Input } from '@/ui/input';
 import { Select } from '@/ui/select';
 import {
   IconAlertTriangle,
@@ -535,9 +537,8 @@ function SponsorKeyEntryCard({
               {t('providersPage.form.apiKey')}
             </label>
             <div className={styles.passwordField}>
-              <input
+              <Input
                 id={`${formId}-group-${index}-api-key`}
-                className={styles.passwordInput}
                 type={showApiKey ? 'text' : 'password'}
                 value={entry.apiKey}
                 onChange={(event) => updateEntry({ apiKey: event.target.value })}
@@ -648,9 +649,8 @@ function SponsorKeyEntryCard({
             <label className={styles.label} htmlFor={`${formId}-group-${index}-proxy`}>
               {t('providersPage.form.proxyUrl')}
             </label>
-            <input
+            <Input
               id={`${formId}-group-${index}-proxy`}
-              className={styles.input}
               value={entry.proxyUrl}
               onChange={(event) => updateEntry({ proxyUrl: event.target.value })}
               placeholder="http://127.0.0.1:7890"
@@ -663,9 +663,8 @@ function SponsorKeyEntryCard({
               <label className={styles.label} htmlFor={`${formId}-group-${index}-prefix`}>
                 {t('providersPage.form.prefix')}
               </label>
-              <input
+              <Input
                 id={`${formId}-group-${index}-prefix`}
-                className={styles.input}
                 value={entry.prefix}
                 onChange={(event) => updateEntry({ prefix: event.target.value })}
                 disabled={mutating}
@@ -675,10 +674,9 @@ function SponsorKeyEntryCard({
               <label className={styles.label} htmlFor={`${formId}-group-${index}-priority`}>
                 {t('providersPage.form.priority')}
               </label>
-              <input
+              <Input
                 id={`${formId}-group-${index}-priority`}
                 type="number"
-                className={styles.input}
                 value={entry.priority ?? ''}
                 onChange={(event) =>
                   updateEntry({
@@ -694,12 +692,11 @@ function SponsorKeyEntryCard({
             <label className={styles.label} htmlFor={`${formId}-group-${index}-weight`}>
               {t('providersPage.form.weight')}
             </label>
-            <input
+            <Input
               id={`${formId}-group-${index}-weight`}
               type="number"
               step="1"
               max={MAX_CREDENTIAL_WEIGHT}
-              className={styles.input}
               value={entry.weight ?? ''}
               placeholder="1"
               onChange={(event) =>
@@ -713,12 +710,10 @@ function SponsorKeyEntryCard({
           </div>
 
           <label className={styles.checkboxRow}>
-            <input
-              type="checkbox"
-              className={styles.checkboxBox}
+            <SelectionCheckbox
               checked={entry.disabled}
               disabled={mutating}
-              onChange={(event) => updateEntry({ disabled: event.target.checked })}
+              onChange={(value) => updateEntry({ disabled: value })}
             />
             <span className={styles.checkboxText}>
               <span>{t('providersPage.form.disabled')}</span>
@@ -727,12 +722,10 @@ function SponsorKeyEntryCard({
           </label>
 
           <label className={styles.checkboxRow}>
-            <input
-              type="checkbox"
-              className={styles.checkboxBox}
+            <SelectionCheckbox
               checked={entry.disableCooling ?? false}
               disabled={mutating}
-              onChange={(event) => updateEntry({ disableCooling: event.target.checked })}
+              onChange={(value) => updateEntry({ disableCooling: value })}
             />
             <span className={styles.checkboxText}>
               <span>{t('providersPage.form.disableCooling')}</span>

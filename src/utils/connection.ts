@@ -17,6 +17,30 @@ export const computeApiUrl = (base: string): string => {
   return `${normalized}${MANAGEMENT_API_PREFIX}`;
 };
 
+/**
+ * Local environment detection for the auth bypass. When the panel is opened on a
+ * loopback host (localhost/127.0.0.1/::1) or VITE_DISABLE_AUTH=true is set, the app
+ * skips every login flow and behaves as already authenticated. Requests then go out
+ * without credentials, so this is only suitable for a local backend that does not
+ * require management auth. Never enable it for remote deployments.
+ */
+export const isLocalAuthBypassEnabled = (): boolean => {
+  const envFlag = (import.meta.env as Record<string, string | undefined>).VITE_DISABLE_AUTH;
+  if (envFlag === 'true' || envFlag === '1') return true;
+  try {
+    const { hostname } = window.location;
+    return (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '::1' ||
+      hostname === '[::1]' ||
+      hostname.endsWith('.localhost')
+    );
+  } catch {
+    return false;
+  }
+};
+
 export const detectApiBaseFromLocation = (): string => {
   try {
     const { protocol, hostname, port } = window.location;
