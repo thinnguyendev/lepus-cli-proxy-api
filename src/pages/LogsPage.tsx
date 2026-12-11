@@ -751,7 +751,7 @@ export function LogsPage() {
               .join(' ')}
           >
             {showFileLoggingRequired && (
-              <div className="status-badge warning">
+              <div className={`status-badge warning ${styles.warningBanner}`}>
                 {t(
                   cpaNeedsFileLogging
                     ? 'logs.cpa_file_logging_required'
@@ -762,8 +762,8 @@ export function LogsPage() {
             {error && <div className="error-box">{error}</div>}
 
             <div className={styles.filters}>
-              {!fullscreenLogs && (
-                <>
+              <div className={styles.toolbar}>
+                {!fullscreenLogs && (
                   <div className={styles.searchWrapper}>
                     <Input
                       value={searchQuery}
@@ -787,39 +787,142 @@ export function LogsPage() {
                       }
                     />
                   </div>
+                )}
 
-                  <div className={styles.filterPanelHeader}>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className={styles.filterPanelToggle}
-                      onClick={() => setStructuredFiltersExpanded((prev) => !prev)}
-                      aria-expanded={structuredFiltersExpanded}
-                      aria-controls={structuredFiltersPanelId}
-                      title={
-                        structuredFiltersExpanded
-                          ? t('logs.filter_panel_collapse')
-                          : t('logs.filter_panel_expand')
+                <div className={styles.toolbarToggles}>
+                  <span className={styles.toggleChip}>
+                    <ToggleSwitch
+                      checked={hideManagementLogs}
+                      onChange={setHideManagementLogs}
+                      label={
+                        <span className={styles.switchLabel}>
+                          <IconEyeOff size={16} />
+                          {t('logs.hide_management_logs', { prefix: MANAGEMENT_API_PREFIX })}
+                        </span>
                       }
-                    >
-                      <span className={styles.filterPanelButtonContent}>
-                        <IconSlidersHorizontal size={16} />
-                        <span>{t('logs.filter_panel_title')}</span>
-                        {structuredFilterCount > 0 && (
-                          <span className={styles.filterPanelCount}>
-                            {t('logs.filter_panel_active_count', { count: structuredFilterCount })}
-                          </span>
-                        )}
-                        {structuredFiltersExpanded ? (
-                          <IconChevronUp size={16} />
-                        ) : (
-                          <IconChevronDown size={16} />
-                        )}
-                      </span>
-                    </Button>
-                  </div>
-                </>
+                    />
+                  </span>
+                  <span className={styles.toggleChip}>
+                    <ToggleSwitch
+                      checked={showRawLogs}
+                      onChange={setShowRawLogs}
+                      label={
+                        <span
+                          className={styles.switchLabel}
+                          title={t('logs.show_raw_logs_hint', {
+                            defaultValue: 'Show original log text for easier multi-line copy',
+                          })}
+                        >
+                          <IconCode size={16} />
+                          {t('logs.show_raw_logs', { defaultValue: 'Show raw logs' })}
+                        </span>
+                      }
+                    />
+                  </span>
+                </div>
+
+                <div className={styles.toolbarActions}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => loadLogs(false)}
+                    disabled={refreshDisabled}
+                    className={styles.actionButton}
+                  >
+                    <span className={styles.buttonContent}>
+                      <IconRefreshCw size={16} />
+                      {t('logs.refresh_button')}
+                    </span>
+                  </Button>
+                  <span className={styles.toggleChip}>
+                    <ToggleSwitch
+                      checked={autoRefresh}
+                      onChange={(value) => setAutoRefresh(value)}
+                      disabled={autoRefreshDisabled}
+                      label={
+                        <span className={styles.switchLabel}>
+                          <IconTimer size={16} />
+                          {t('logs.auto_refresh')}
+                        </span>
+                      }
+                    />
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={downloadLogs}
+                    disabled={logState.buffer.length === 0}
+                    className={styles.actionButton}
+                  >
+                    <span className={styles.buttonContent}>
+                      <IconDownload size={16} />
+                      {t('logs.download_button')}
+                    </span>
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={clearLogs}
+                    disabled={clearDisabled}
+                    className={styles.actionButton}
+                  >
+                    <span className={styles.buttonContent}>
+                      <IconTrash2 size={16} />
+                      {t('logs.clear_button')}
+                    </span>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setFullscreenLogs((prev) => !prev)}
+                    className={styles.actionButton}
+                    aria-pressed={fullscreenLogs}
+                    title={
+                      fullscreenLogs ? t('logs.exit_fullscreen_button') : t('logs.fullscreen_button')
+                    }
+                  >
+                    <span className={styles.buttonContent}>
+                      {fullscreenLogs ? <IconMinimize2 size={16} /> : <IconMaximize2 size={16} />}
+                      {fullscreenLogs
+                        ? t('logs.exit_fullscreen_button')
+                        : t('logs.fullscreen_button')}
+                    </span>
+                  </Button>
+                </div>
+              </div>
+
+              {!fullscreenLogs && (
+                <div className={styles.filterPanelHeader}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className={styles.filterPanelToggle}
+                    onClick={() => setStructuredFiltersExpanded((prev) => !prev)}
+                    aria-expanded={structuredFiltersExpanded}
+                    aria-controls={structuredFiltersPanelId}
+                    title={
+                      structuredFiltersExpanded
+                        ? t('logs.filter_panel_collapse')
+                        : t('logs.filter_panel_expand')
+                    }
+                  >
+                    <span className={styles.filterPanelButtonContent}>
+                      <IconSlidersHorizontal size={16} />
+                      <span>{t('logs.filter_panel_title')}</span>
+                      {structuredFilterCount > 0 && (
+                        <span className={styles.filterPanelCount}>
+                          {t('logs.filter_panel_active_count', { count: structuredFilterCount })}
+                        </span>
+                      )}
+                      {structuredFiltersExpanded ? (
+                        <IconChevronUp size={16} />
+                      ) : (
+                        <IconChevronDown size={16} />
+                      )}
+                    </span>
+                  </Button>
+                </div>
               )}
 
               {!fullscreenLogs && structuredFiltersExpanded && (
@@ -903,100 +1006,6 @@ export function LogsPage() {
                   </Button>
                 </div>
               )}
-
-              <ToggleSwitch
-                checked={hideManagementLogs}
-                onChange={setHideManagementLogs}
-                label={
-                  <span className={styles.switchLabel}>
-                    <IconEyeOff size={16} />
-                    {t('logs.hide_management_logs', { prefix: MANAGEMENT_API_PREFIX })}
-                  </span>
-                }
-              />
-
-              <ToggleSwitch
-                checked={showRawLogs}
-                onChange={setShowRawLogs}
-                label={
-                  <span
-                    className={styles.switchLabel}
-                    title={t('logs.show_raw_logs_hint', {
-                      defaultValue: 'Show original log text for easier multi-line copy',
-                    })}
-                  >
-                    <IconCode size={16} />
-                    {t('logs.show_raw_logs', { defaultValue: 'Show raw logs' })}
-                  </span>
-                }
-              />
-
-              <div className={styles.toolbar}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => loadLogs(false)}
-                  disabled={refreshDisabled}
-                  className={styles.actionButton}
-                >
-                  <span className={styles.buttonContent}>
-                    <IconRefreshCw size={16} />
-                    {t('logs.refresh_button')}
-                  </span>
-                </Button>
-                <ToggleSwitch
-                  checked={autoRefresh}
-                  onChange={(value) => setAutoRefresh(value)}
-                  disabled={autoRefreshDisabled}
-                  label={
-                    <span className={styles.switchLabel}>
-                      <IconTimer size={16} />
-                      {t('logs.auto_refresh')}
-                    </span>
-                  }
-                />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={downloadLogs}
-                  disabled={logState.buffer.length === 0}
-                  className={styles.actionButton}
-                >
-                  <span className={styles.buttonContent}>
-                    <IconDownload size={16} />
-                    {t('logs.download_button')}
-                  </span>
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={clearLogs}
-                  disabled={clearDisabled}
-                  className={styles.actionButton}
-                >
-                  <span className={styles.buttonContent}>
-                    <IconTrash2 size={16} />
-                    {t('logs.clear_button')}
-                  </span>
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setFullscreenLogs((prev) => !prev)}
-                  className={styles.actionButton}
-                  aria-pressed={fullscreenLogs}
-                  title={
-                    fullscreenLogs ? t('logs.exit_fullscreen_button') : t('logs.fullscreen_button')
-                  }
-                >
-                  <span className={styles.buttonContent}>
-                    {fullscreenLogs ? <IconMinimize2 size={16} /> : <IconMaximize2 size={16} />}
-                    {fullscreenLogs
-                      ? t('logs.exit_fullscreen_button')
-                      : t('logs.fullscreen_button')}
-                  </span>
-                </Button>
-              </div>
             </div>
 
             {loading ? (

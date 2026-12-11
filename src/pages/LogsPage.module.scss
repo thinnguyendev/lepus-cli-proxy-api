@@ -84,25 +84,16 @@
   }
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-  flex-wrap: wrap;
-  margin-left: auto;
-
-  @include mobile {
-    align-items: flex-start;
-    margin-left: 0;
-    width: 100%;
-  }
+.warningBanner {
+  padding: 10px 14px;
+  border-radius: $radius-md;
+  line-height: 1.4;
 }
 
 .filters {
   display: flex;
-  align-items: center;
-  gap: $spacing-md;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: $spacing-sm;
   margin-bottom: $spacing-md;
 
   :global(.form-group) {
@@ -110,21 +101,59 @@
   }
 
   @include mobile {
-    gap: $spacing-sm;
     margin-bottom: $spacing-sm;
   }
 }
 
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  flex-wrap: wrap;
+  width: 100%;
+
+  @include mobile {
+    align-items: flex-start;
+  }
+}
+
+.toolbarToggles {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  flex-wrap: wrap;
+}
+
+.toolbarActions {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  flex-wrap: wrap;
+  margin-left: auto;
+
+  @include mobile {
+    margin-left: 0;
+  }
+}
+
+.toggleChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: $radius-full;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  white-space: nowrap;
+}
+
 .searchWrapper {
-  flex: 1;
-  min-width: 220px;
-  max-width: 420px;
+  flex: 1 1 220px;
+  min-width: 200px;
 }
 
 .filterPanelHeader {
   display: flex;
   align-items: center;
-  flex: 1 1 100%;
 }
 
 .filterPanelToggle {
