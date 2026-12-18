@@ -22,6 +22,7 @@ import { LANGUAGE_LABEL_KEYS, LANGUAGE_ORDER } from '@/utils/constants';
 import { isSupportedLanguage } from '@/utils/language';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { GlassLayer } from '@/components/liquid-glass/glass-layer';
+import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
 import {
   GlassDropdownMenu,
   GlassDropdownMenuContent,
@@ -530,7 +531,7 @@ export function MainLayout() {
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className={`flex h-14 items-center gap-2 border-b border-border px-4 ${collapsed ? 'justify-center px-2' : ''}`}>
-        <img src="/logo.png" alt="" className="size-6 rounded" onError={(e) => (e.currentTarget.style.display = 'none')} />
+        <img src={INLINE_LOGO_JPEG} alt="" width={24} height={24} className="size-6 shrink-0 rounded" />
         {!collapsed && (
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold leading-4">CLI Proxy API</p>
@@ -662,17 +663,22 @@ export function MainLayout() {
 
   return (
     <div className="flex h-full">
-      {/* Desktop sidebar */}
-      <aside className={`hidden shrink-0 border-r border-border bg-surface transition-all md:block ${collapsed ? 'w-14' : 'w-60'}`}>
+      {/* One sidebar instance for every breakpoint: static column on md+, off-canvas drawer below.
+          It stays mounted so the brand row and the nav glass are never rebuilt on open. */}
+      <div
+        aria-hidden
+        onClick={() => setSidebarOpen(false)}
+        className={`fixed inset-0 z-40 bg-black/40 transition-opacity duration-200 md:hidden ${
+          sidebarOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+      />
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 shrink-0 overflow-hidden border-r border-border bg-surface transition-[transform,width,visibility] duration-200 ease-out motion-reduce:transition-none md:visible md:static md:z-auto md:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : 'invisible -translate-x-full'
+        } ${collapsed ? 'w-14' : 'w-64 md:w-60'}`}
+      >
         {sidebar}
       </aside>
-      {/* Mobile drawer */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setSidebarOpen(false)} />
-          <aside className="absolute left-0 top-0 h-full w-64 border-r border-border bg-surface">{sidebar}</aside>
-        </div>
-      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background px-3 sm:px-5">
