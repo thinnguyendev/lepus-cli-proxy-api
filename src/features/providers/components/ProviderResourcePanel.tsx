@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { IconExternalLink, IconPlus, IconSearch } from '@/components/ui/icons';
+import { IconPlus, IconSearch } from '@/components/ui/icons';
 import type { ProviderRecentUsageMap } from '@/components/providers/utils';
 import { PROVIDER_LOGOS } from '../brandLogos';
-import { getKimiAffiliateUrl } from '../kimi';
-import { getSponsorProviderDefinition } from '../sponsorDefinitions';
 import type { ProviderGroup, ProviderResource } from '../types';
 import { ProviderResourceTable } from './ProviderResourceTable';
 import { ProviderResourceToolbar } from './ProviderResourceToolbar';
@@ -51,21 +49,10 @@ export function ProviderResourcePanel({
   onToggleDisabled,
   onCreate,
 }: ProviderResourcePanelProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const logo = PROVIDER_LOGOS[group.id];
   const providerTitle = t(`providersPage.providerNames.${group.id}`);
-  // De-sponsored: APIKEY.FUN affiliate/dashboard links removed; apikeyFun
-  // uses the same generic create/details flow as every other provider.
   const emptyText = t('providersPage.table.empty');
-  const registrationUrl =
-    group.id === 'kimi'
-      ? getKimiAffiliateUrl(i18n.resolvedLanguage ?? i18n.language)
-      : group.id === 'fennoAI' || group.id === 'qiniuCloud'
-        ? getSponsorProviderDefinition(group.id).affiliateUrl
-        : null;
-  const registrationLabel = t(
-    group.id === 'kimi' ? 'providersPage.sponsor.registerNow' : 'providersPage.sponsor.registerLink'
-  );
   const logoClassName = [
     styles.logo,
     logo?.themeSurface ? styles.logoThemeSurface : '',
@@ -102,28 +89,6 @@ export function ProviderResourcePanel({
         <div className={styles.headerMain}>
           <div className={styles.titleArea}>
             <div className={styles.titleRow}>{titleContent}</div>
-            {registrationUrl ? (
-              <>
-                <a
-                  className={[
-                    styles.sponsorLink,
-                    styles.sponsorLinkEmphasis,
-                    group.id === 'kimi' ? styles.sponsorLinkKimi : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  href={registrationUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <span className={styles.sponsorLinkText}>{registrationLabel}</span>
-                  <IconExternalLink className={styles.sponsorLinkIcon} size={14} />
-                </a>
-                {group.id === 'kimi' ? (
-                  <p className={styles.kimiPromo}>{t('providersPage.sponsor.kimiPromo')}</p>
-                ) : null}
-              </>
-            ) : null}
           </div>
           <div className={styles.searchWrap}>
             <span className={styles.searchIcon} aria-hidden="true">
@@ -158,10 +123,10 @@ export function ProviderResourcePanel({
         <div className={styles.empty}>
           <div>{emptyText}</div>
           <div className={styles.emptyAction}>
-              <button type="button" className={styles.emptyActionButton} onClick={onCreate}>
-                <IconPlus size={16} />
-                <span>{t('providersPage.actions.new')}</span>
-              </button>
+            <button type="button" className={styles.emptyActionButton} onClick={onCreate}>
+              <IconPlus size={16} />
+              <span>{t('providersPage.actions.new')}</span>
+            </button>
           </div>
         </div>
       ) : (

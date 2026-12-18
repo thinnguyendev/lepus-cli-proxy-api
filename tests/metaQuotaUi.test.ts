@@ -36,8 +36,8 @@ const snapshot = (): MetaQuotaState => ({
 afterEach(() => useQuotaStore.getState().clearQuotaCache());
 
 describe('Muse quota UI integration', () => {
-  test('provides quota labels in all four locales', () => {
-    for (const locale of ['en', 'zh-CN', 'zh-TW', 'ru']) {
+  test('provides quota labels in the English locale', () => {
+    for (const locale of ['en']) {
       const translations = JSON.parse(readFileSync(`src/i18n/locales/${locale}.json`, 'utf8'));
       for (const key of [
         'title',

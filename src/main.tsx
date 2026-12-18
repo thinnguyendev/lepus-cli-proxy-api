@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import '@/styles/tailwind.css';
 import '@/styles/themes.scss';
+import '@/i18n';
 import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
 import App from './App.tsx';
 

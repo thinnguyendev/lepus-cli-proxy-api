@@ -1,11 +1,19 @@
-import { forwardRef, useId, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useId,
+  type ChangeEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 
 // Flat fields: drop the glass drop shadow (WebGL optics) and the pre-WebGL fallback shadow.
 const FLAT_OPTICS = { shadow: 0 };
 
-export interface InputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'onChange' | 'value' | 'defaultValue'> {
+export interface InputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'size' | 'onChange' | 'value' | 'defaultValue'
+> {
   value?: string | number;
   defaultValue?: string;
   onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -21,7 +29,6 @@ export interface InputProps
   label?: string;
   labelExtra?: ReactNode;
   labelSpacer?: boolean;
-  topExtra?: ReactNode;
   hint?: ReactNode;
   error?: string;
   rightElement?: ReactNode;
@@ -42,13 +49,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     hint,
     error,
     rightElement,
-    topExtra,
     onValueChange,
     className = '',
     id,
     ...rest
   },
-  ref,
+  ref
 ) {
   const autoId = useId();
   const inputId = id ?? autoId;
@@ -74,7 +80,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
   return (
     <div className="flex w-full flex-col gap-1.5">
-      {labelSpacer && !label ? <span className="invisible text-[13px] leading-5" aria-hidden="true">&nbsp;</span> : null}
+      {labelSpacer && !label ? (
+        <span className="invisible text-[13px] leading-5" aria-hidden="true">
+          &nbsp;
+        </span>
+      ) : null}
       {label && (
         <div className="flex items-center justify-between gap-2">
           <label htmlFor={inputId} className="text-[13px] font-medium text-foreground">
@@ -83,7 +93,6 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           {labelExtra}
         </div>
       )}
-      {topExtra}
       {field}
       {error ? (
         <p className="text-xs text-danger" role="alert">
@@ -122,7 +131,15 @@ export interface FieldProps {
   className?: string;
 }
 
-export function Field({ label, htmlFor, hint, error, required, children, className = '' }: FieldProps) {
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  error,
+  required,
+  children,
+  className = '',
+}: FieldProps) {
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {label && (

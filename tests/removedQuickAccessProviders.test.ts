@@ -9,6 +9,9 @@ const retiredEndpoints = [
   ['infistar', 'https://infistar.ai'],
   ['claudeApi', 'https://gw.apito.ai'],
   ['claudeApi', 'https://gw.claudeapi.com'],
+  ['apikeyFun', 'https://api.apikey.fan'],
+  ['fennoAI', 'https://api.fenno.ai'],
+  ['qiniuCloud', 'https://api.qnaigc.com'],
 ] as const;
 
 describe('removed quick-access providers', () => {
@@ -17,9 +20,7 @@ describe('removed quick-access providers', () => {
     for (const [brand] of retiredEndpoints) {
       expect(ids).not.toContain(brand);
     }
-    for (const brand of ['apikeyFun', 'fennoAI', 'qiniuCloud', 'kimi']) {
-      expect(ids).toContain(brand);
-    }
+    expect(ids).toContain('kimi');
   });
 
   for (const [name, baseUrl] of retiredEndpoints) {

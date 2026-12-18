@@ -4,11 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/ui/button';
 import { SelectionCheckbox } from '@/ui/checkbox';
 import { Input, Field } from '@/ui/input';
-import { Select } from '@/ui/select';
-import { useAuthStore, useLanguageStore, useNotificationStore } from '@/stores';
+import { useAuthStore, useNotificationStore } from '@/stores';
 import { detectApiBaseFromLocation, normalizeApiBase } from '@/utils/connection';
-import { LANGUAGE_LABEL_KEYS, LANGUAGE_ORDER } from '@/utils/constants';
-import { isSupportedLanguage } from '@/utils/language';
 import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
 import type { ApiError } from '@/types';
 import { LocalLoginPage } from './LocalLoginPage';
@@ -53,7 +50,9 @@ function getLocalizedErrorMessage(error: unknown, t: (key: string) => string): s
     const genericAxiosMessage = `Request failed with status code ${status}`;
     const detail = message.trim();
     const backendDetail =
-      detail && detail !== genericAxiosMessage ? ` (${t('login.error_backend_detail')}: ${detail})` : '';
+      detail && detail !== genericAxiosMessage
+        ? ` (${t('login.error_backend_detail')}: ${detail})`
+        : '';
     return `HTTP ${status}: ${summary}${backendDetail}`;
   };
 
@@ -61,14 +60,26 @@ function getLocalizedErrorMessage(error: unknown, t: (key: string) => string): s
   if (status === 403) return withHttpStatus(t('login.error_forbidden'));
   if (status === 404) return withHttpStatus(t('login.error_not_found'));
   if (status && status >= 500) return withHttpStatus(t('login.error_server'));
-  if (code === 'ECONNABORTED' || message.toLowerCase().includes('timeout')) return t('login.error_timeout');
-  if (code === 'ERR_NETWORK' || message.toLowerCase().includes('network error')) return t('login.error_network');
-  if (code === 'ERR_CERT_AUTHORITY_INVALID' || message.toLowerCase().includes('certificate')) return t('login.error_ssl');
-  if (message.toLowerCase().includes('cors') || message.toLowerCase().includes('cross-origin')) return t('login.error_cors');
+  if (code === 'ECONNABORTED' || message.toLowerCase().includes('timeout'))
+    return t('login.error_timeout');
+  if (code === 'ERR_NETWORK' || message.toLowerCase().includes('network error'))
+    return t('login.error_network');
+  if (code === 'ERR_CERT_AUTHORITY_INVALID' || message.toLowerCase().includes('certificate'))
+    return t('login.error_ssl');
+  if (message.toLowerCase().includes('cors') || message.toLowerCase().includes('cross-origin'))
+    return t('login.error_cors');
   return withHttpStatus(t('login.error_invalid'));
 }
 
-function EyeButton({ shown, onToggle, label }: { shown: boolean; onToggle: () => void; label: string }) {
+function EyeButton({
+  shown,
+  onToggle,
+  label,
+}: {
+  shown: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
   return (
     <button
       type="button"
@@ -79,11 +90,29 @@ function EyeButton({ shown, onToggle, label }: { shown: boolean; onToggle: () =>
       className="text-faint transition-colors hover:text-foreground"
     >
       {shown ? (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4" aria-hidden>
-          <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22" strokeLinecap="round" strokeLinejoin="round" />
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          className="size-4"
+          aria-hidden
+        >
+          <path
+            d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       ) : (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          className="size-4"
+          aria-hidden
+        >
           <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
           <circle cx="12" cy="12" r="3" />
         </svg>
@@ -97,8 +126,6 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { showNotification } = useNotificationStore();
-  const language = useLanguageStore((state) => state.language);
-  const setLanguage = useLanguageStore((state) => state.setLanguage);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const login = useAuthStore((state) => state.login);
   const restoreSession = useAuthStore((state) => state.restoreSession);
@@ -117,16 +144,6 @@ export function LoginPage() {
   const [error, setError] = useState('');
 
   const detectedBase = useMemo(() => detectApiBaseFromLocation(), []);
-  const languageOptions = useMemo(
-    () => LANGUAGE_ORDER.map((lang) => ({ value: lang, label: t(LANGUAGE_LABEL_KEYS[lang]) })),
-    [t],
-  );
-  const handleLanguageChange = useCallback(
-    (selectedLanguage: string) => {
-      if (isSupportedLanguage(selectedLanguage)) setLanguage(selectedLanguage);
-    },
-    [setLanguage],
-  );
 
   useEffect(() => {
     const init = async () => {
@@ -170,7 +187,16 @@ export function LoginPage() {
     } finally {
       setLoading(false);
     }
-  }, [apiBase, detectedBase, login, managementKey, navigate, rememberPassword, showNotification, t]);
+  }, [
+    apiBase,
+    detectedBase,
+    login,
+    managementKey,
+    navigate,
+    rememberPassword,
+    showNotification,
+    t,
+  ]);
 
   const handleSubmitKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
@@ -179,7 +205,7 @@ export function LoginPage() {
         void handleSubmit();
       }
     },
-    [loading, handleSubmit],
+    [loading, handleSubmit]
   );
 
   if (useAuthStore.getState().localAuth && !autoLoading) return <LocalLoginPage />;
@@ -205,20 +231,14 @@ export function LoginPage() {
     <AuthShell>
       <AuthLogo />
       <div className="rounded-xl border border-border bg-surface p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4">
           <h1 className="text-[15px] font-semibold">{t('title.login')}</h1>
-          <Select
-            value={language}
-            onChange={handleLanguageChange}
-            fullWidth={false}
-            ariaLabel={t('language.switch')}
-            className="w-auto"
-            options={languageOptions.map((option) => ({ value: option.value, label: option.label }))}
-          />
         </div>
 
         <div className="mb-4 rounded-lg border border-border bg-background px-3 py-2.5">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-faint">{t('login.connection_current')}</p>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-faint">
+            {t('login.connection_current')}
+          </p>
           <p className="mt-0.5 break-all font-mono text-[13px]">{apiBase || detectedBase}</p>
         </div>
 
@@ -228,7 +248,11 @@ export function LoginPage() {
         </label>
 
         {showCustomBase && (
-          <Field label={t('login.custom_connection_label')} hint={t('login.custom_connection_hint')} className="mb-3">
+          <Field
+            label={t('login.custom_connection_label')}
+            hint={t('login.custom_connection_hint')}
+            className="mb-3"
+          >
             <Input
               placeholder={t('login.custom_connection_placeholder')}
               value={apiBase}
@@ -267,7 +291,10 @@ export function LoginPage() {
         </Button>
 
         {error && (
-          <p role="alert" className="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger">
+          <p
+            role="alert"
+            className="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger"
+          >
             {error}
           </p>
         )}

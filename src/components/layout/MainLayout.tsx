@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SVGProps } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SVGProps,
+} from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { MainRoutes } from '@/router/MainRoutes';
 import { authFilesApi, pluginsApi } from '@/services/api';
-import {
-  useAuthStore,
-  useConfigStore,
-  useLanguageStore,
-  useNotificationStore,
-  useThemeStore,
-} from '@/stores';
+import { useAuthStore, useConfigStore, useNotificationStore, useThemeStore } from '@/stores';
 import { AUTH_FILES_CHANGED_EVENT } from '@/features/authFiles/authFilesEvents';
 import {
   collectPluginResourceEntries,
@@ -18,8 +20,6 @@ import {
   type PluginResourceEntry,
 } from '@/features/plugins/pluginResources';
 import { triggerHeaderRefresh } from '@/hooks/useHeaderRefresh';
-import { LANGUAGE_LABEL_KEYS, LANGUAGE_ORDER } from '@/utils/constants';
-import { isSupportedLanguage } from '@/utils/language';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { GlassLayer } from '@/components/liquid-glass/glass-layer';
 import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
@@ -139,13 +139,6 @@ const icons = {
       <path d="M21 3v5h-5" />
     </svg>
   ),
-  language: (
-    <svg {...iconProps}>
-      <circle cx="12" cy="12" r="10" />
-      <path d="M2 12h20" />
-      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-    </svg>
-  ),
   sun: (
     <svg {...iconProps}>
       <circle cx="12" cy="12" r="4" />
@@ -180,7 +173,10 @@ const icons = {
     </svg>
   ),
   chevron: (
-    <svg {...iconProps} className="size-3.5 shrink-0 transition-transform group-aria-expanded:rotate-180">
+    <svg
+      {...iconProps}
+      className="size-3.5 shrink-0 transition-transform group-aria-expanded:rotate-180"
+    >
       <path d="m6 9 6 6 6-6" />
     </svg>
   ),
@@ -203,12 +199,29 @@ interface NavGroup {
 function PluginIcon({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
   if (src && !failed) {
-    return <img src={src} alt="" onError={() => setFailed(true)} className="size-[18px] shrink-0 rounded-sm object-contain" />;
+    return (
+      <img
+        src={src}
+        alt=""
+        onError={() => setFailed(true)}
+        className="size-[18px] shrink-0 rounded-sm object-contain"
+      />
+    );
   }
   return icons.plugins;
 }
 
-function IconButton({ label, onClick, children, active }: { label: string; onClick: () => void; children: ReactNode; active?: boolean }) {
+function IconButton({
+  label,
+  onClick,
+  children,
+  active,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+  active?: boolean;
+}) {
   return (
     <GlassButton
       size="md"
@@ -222,7 +235,17 @@ function IconButton({ label, onClick, children, active }: { label: string; onCli
   );
 }
 
-function HeaderMenu({ label, icon, items, active }: { label: string; icon: ReactNode; active?: boolean; items: { key: string; label: string; active?: boolean; onSelect: () => void }[] }) {
+function HeaderMenu({
+  label,
+  icon,
+  items,
+  active,
+}: {
+  label: string;
+  icon: ReactNode;
+  active?: boolean;
+  items: { key: string; label: string; active?: boolean; onSelect: () => void }[];
+}) {
   return (
     <GlassDropdownMenu>
       <GlassDropdownMenuTrigger
@@ -238,7 +261,14 @@ function HeaderMenu({ label, icon, items, active }: { label: string; icon: React
           <GlassDropdownMenuItem key={item.key} onSelect={item.onSelect}>
             {item.label}
             {item.active && (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="ml-auto size-3.5" aria-hidden>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                className="ml-auto size-3.5"
+                aria-hidden
+              >
                 <path d="m5 13 4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             )}
@@ -298,14 +328,17 @@ export function MainLayout() {
   const fetchConfig = useConfigStore((state) => state.fetchConfig);
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
-  const language = useLanguageStore((state) => state.language);
-  const setLanguage = useLanguageStore((state) => state.setLanguage);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const navGlassRef = useRef<HTMLDivElement | null>(null);
   const restRef = useRef<HTMLSpanElement | null>(null);
-  const [restBox, setRestBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  const [restBox, setRestBox] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const [restPlaced, setRestPlaced] = useState(false);
   const [authFilesCount, setAuthFilesCount] = useState<number | null>(null);
   const [pluginResources, setPluginResources] = useState<PluginResourceEntry[]>([]);
@@ -383,7 +416,12 @@ export function MainLayout() {
   >((groups, resource) => {
     const group = groups.find((item) => item.pluginID === resource.pluginID);
     if (group) group.entries.push(resource);
-    else groups.push({ pluginID: resource.pluginID, pluginTitle: resource.pluginTitle, entries: [resource] });
+    else
+      groups.push({
+        pluginID: resource.pluginID,
+        pluginTitle: resource.pluginTitle,
+        entries: [resource],
+      });
     return groups;
   }, []);
 
@@ -399,7 +437,12 @@ export function MainLayout() {
       items: [
         { path: '/ai-providers', label: t('nav.ai_providers'), icon: icons.providers },
         { path: '/model-access', label: t('modelAccess.title'), icon: icons.modelAccess },
-        { path: '/auth-files', label: t('nav.auth_files'), icon: icons.authFiles, badge: authFilesCount ?? undefined },
+        {
+          path: '/auth-files',
+          label: t('nav.auth_files'),
+          icon: icons.authFiles,
+          badge: authFilesCount ?? undefined,
+        },
         { path: '/oauth', label: t('nav.oauth'), icon: icons.oauth },
       ],
     },
@@ -423,7 +466,9 @@ export function MainLayout() {
             ]
           : []),
         { path: '/system', label: t('nav.system_info'), icon: icons.system },
-        ...(canManage ? [{ path: '/users', label: t('users.nav', 'Users'), icon: icons.users }] : []),
+        ...(canManage
+          ? [{ path: '/users', label: t('users.nav', 'Users'), icon: icons.users }]
+          : []),
       ],
     },
     {
@@ -478,7 +523,7 @@ export function MainLayout() {
         Math.abs(previous.width - next.width) < 0.5 &&
         Math.abs(previous.height - next.height) < 0.5
           ? previous
-          : next,
+          : next
       );
     };
 
@@ -530,8 +575,16 @@ export function MainLayout() {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className={`flex h-14 items-center gap-2 border-b border-border px-4 ${collapsed ? 'justify-center px-2' : ''}`}>
-        <img src={INLINE_LOGO_JPEG} alt="" width={24} height={24} className="size-6 shrink-0 rounded" />
+      <div
+        className={`flex h-14 items-center gap-2 border-b border-border px-4 ${collapsed ? 'justify-center px-2' : ''}`}
+      >
+        <img
+          src={INLINE_LOGO_JPEG}
+          alt=""
+          width={24}
+          height={24}
+          className="size-6 shrink-0 rounded"
+        />
         {!collapsed && (
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold leading-4">CLI Proxy API</p>
@@ -565,7 +618,9 @@ export function MainLayout() {
           {groups.map((group) => (
             <div key={group.id} className="mb-4">
               {!collapsed && (
-                <p className="mb-1 px-2.5 text-[11px] font-medium uppercase tracking-wider text-faint">{group.label}</p>
+                <p className="mb-1 px-2.5 text-[11px] font-medium uppercase tracking-wider text-faint">
+                  {group.label}
+                </p>
               )}
               <div className="flex flex-col gap-0.5">
                 {group.items.map((item) => (
@@ -593,7 +648,11 @@ export function MainLayout() {
                     return (
                       <NavLinkRow
                         key={group.pluginID}
-                        item={{ path: group.entries[0].route, label: group.entries[0].label, icon: <PluginIcon src={logo} /> }}
+                        item={{
+                          path: group.entries[0].route,
+                          label: group.entries[0].label,
+                          icon: <PluginIcon src={logo} />,
+                        }}
                         collapsed={collapsed}
                         active={group.entries[0].route === activePath}
                       />
@@ -620,7 +679,9 @@ export function MainLayout() {
                         <PluginIcon src={logo} />
                         {!collapsed && (
                           <>
-                            <span className="min-w-0 flex-1 truncate text-left">{group.pluginTitle}</span>
+                            <span className="min-w-0 flex-1 truncate text-left">
+                              {group.pluginTitle}
+                            </span>
                             {icons.chevron}
                           </>
                         )}
@@ -652,7 +713,9 @@ export function MainLayout() {
           aria-label={t('sidebar.toggle', 'Toggle sidebar')}
           className="flex w-full items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-muted transition-colors hover:bg-hover hover:text-foreground"
         >
-          <span className={collapsed ? 'rotate-180 transition-transform' : 'transition-transform'}>{icons.collapse}</span>
+          <span className={collapsed ? 'rotate-180 transition-transform' : 'transition-transform'}>
+            {icons.collapse}
+          </span>
           {!collapsed && <span>{t('sidebar.collapse', 'Collapse')}</span>}
         </button>
       </div>
@@ -691,18 +754,6 @@ export function MainLayout() {
           <IconButton label={t('header.refresh', 'Refresh')} onClick={() => triggerHeaderRefresh()}>
             {icons.refresh}
           </IconButton>
-          <HeaderMenu
-            label={t('header.language', 'Language')}
-            icon={icons.language}
-            items={LANGUAGE_ORDER.map((lang) => ({
-              key: lang,
-              label: t(LANGUAGE_LABEL_KEYS[lang]),
-              active: lang === language,
-              onSelect: () => {
-                if (isSupportedLanguage(lang)) setLanguage(lang);
-              },
-            }))}
-          />
           <HeaderMenu
             label={t('header.theme', 'Theme')}
             icon={themeIcon}
