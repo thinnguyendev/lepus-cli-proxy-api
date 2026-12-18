@@ -31,6 +31,11 @@ describe('upstream promotions stay removed', () => {
     expect(readdirSync(join(SRC, 'i18n/locales'))).toEqual(['en.json']);
   });
 
+  test('the HTML shell declares English', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    expect(html).toContain('<html lang="en"');
+  });
+
   test('the entry point initialises i18n itself', () => {
     // Nothing else imports '@/i18n' for its side effect any more; without this the
     // whole UI renders raw translation keys.
