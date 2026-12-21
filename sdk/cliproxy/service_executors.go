@@ -310,6 +310,7 @@ func baselineExecutorAuths() []*coreauth.Auth {
 		"xai",
 		"copilot",
 		"devin",
+		"opencode-go",
 		"meta",
 		"openai-compatibility",
 	}
@@ -426,6 +427,8 @@ func (s *Service) registerExecutorForAuth(a *coreauth.Auth, forceReplace bool) {
 			}
 		}
 		s.registerExecutor(executor.NewCopilotExecutor(cfg))
+	case "opencode-go":
+		s.registerExecutor(executor.NewOpenAICompatExecutor("opencode-go", cfg))
 	case "devin":
 		s.registerExecutor(executor.NewDevinExecutor(cfg))
 	case "meta":

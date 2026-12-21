@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +20,7 @@ import (
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/google/uuid"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/opencodego"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/misc"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
@@ -91,6 +93,25 @@ func (e *OpenAICompatExecutor) applyCompatIdentityHeaders(req *http.Request, att
 	if e != nil {
 		provider = e.provider
 	}
+	if provider == opencodego.Provider {
+		req.Header.Set("User-Agent", opencodego.UserAgent)
+		session := ""
+		if len(clientHeaders) > 0 {
+			session = strings.TrimSpace(clientHeaders[0].Get("X-OpenCode-Session"))
+		}
+		if session == "" || len(session) > 256 || strings.ContainsAny(session, "\r\n") {
+			if id := util.SessionIDFromContext(req.Context()); id != "" {
+				digest := sha256.Sum256([]byte("opencode-go\x00generic\x00" + id))
+				session = fmt.Sprintf("ses_%x", digest[:16])
+			} else {
+				session = "ses_" + compactUUID()
+			}
+		}
+		req.Header.Set("X-OpenCode-Session", session)
+		if req.URL.Path == "/inference/go/anthropic/v1/messages" {
+			req.Header.Set("anthropic-version", "2023-06-01")
+		}
+	}
 	applyOpenCodeFreeIdentityHeaders(req, provider)
 	applyAgentRouterIdentityHeaders(req, provider)
 }
@@ -124,6 +145,18 @@ func (e *OpenAICompatExecutor) Execute(ctx context.Context, auth *cliproxyauth.A
 	return e.executeWithCredentials(ctx, auth, req, opts, baseURL, apiKey, compat)
 }
 
+func (e *OpenAICompatExecutor) inferenceTarget(model, baseURL, alt string) (string, sdktranslator.Format, string) {
+	if alt == "responses/compact" {
+		return model, sdktranslator.FormatOpenAIResponse, strings.TrimSuffix(baseURL, "/") + "/responses/compact"
+	}
+	if e.provider == opencodego.Provider {
+		model = strings.TrimPrefix(model, opencodego.Provider+"/")
+		format, target := opencodego.Route(model)
+		return model, sdktranslator.FromString(format), target
+	}
+	return model, sdktranslator.FormatOpenAI, strings.TrimSuffix(baseURL, "/") + "/chat/completions"
+}
+
 func (e *OpenAICompatExecutor) executeWithCredentials(ctx context.Context, auth *cliproxyauth.Auth, req cliproxyexecutor.Request, opts cliproxyexecutor.Options, baseURL, apiKey string, compat *config.OpenAICompatibility) (resp cliproxyexecutor.Response, err error) {
 	ctx = helps.EnsureSessionContext(ctx, opts, req.Payload)
 	if opts.SourceFormat == sdktranslator.FormatOpenAIResponse {
@@ -153,12 +186,7 @@ func (e *OpenAICompatExecutor) executeWithCredentials(ctx context.Context, auth 
 
 	from := opts.SourceFormat
 	responseFormat := cliproxyexecutor.ResponseFormatOrSource(opts)
-	to := sdktranslator.FromString("openai")
-	endpoint := "/chat/completions"
-	if opts.Alt == "responses/compact" {
-		to = sdktranslator.FromString("openai-response")
-		endpoint = "/responses/compact"
-	}
+	baseModel, to, url := e.inferenceTarget(baseModel, baseURL, opts.Alt)
 	originalPayloadSource := req.Payload
 	if len(opts.OriginalRequest) > 0 {
 		originalPayloadSource = opts.OriginalRequest
@@ -183,7 +211,7 @@ func (e *OpenAICompatExecutor) executeWithCredentials(ctx context.Context, auth 
 	if helps.ShouldNormalizeOpenAIToolResultsForModel(compat, baseModel, requestedModel) {
 		helps.NormalizeOpenAIToolResultsTextOnlyDoc(doc)
 	}
-	if opts.Alt != "responses/compact" {
+	if to == sdktranslator.FormatOpenAI && opts.Alt != "responses/compact" {
 		useMCT := helps.ShouldUseMaxCompletionTokensForModel(compat, baseModel, requestedModel)
 		helps.NormalizeOpenAIMaxTokensDoc(doc, useMCT)
 		if err = e.applyPromptCacheKeyWithCompatDoc(ctx, auth, compat, from, baseModel, req, opts, doc); err != nil {
@@ -194,7 +222,7 @@ func (e *OpenAICompatExecutor) executeWithCredentials(ctx context.Context, auth 
 		_ = doc.Delete("stream")
 		sanitizeOpenAIResponsesReasoningEncryptedContentWithCompatModelAndBaseURLDoc(ctx, "openai compat executor", doc, true, resolveResponsesSignatureTargetModel(baseModel, req, opts), baseURL)
 	}
-	url := strings.TrimSuffix(baseURL, "/") + endpoint
+
 	helps.ApplyPayloadConfigWithRequestDoc(e.cfg, baseModel, to.String(), from.String(), "", doc, originalTranslated, requestedModel, requestPath, opts.Headers)
 	translated = doc.Bytes()
 	reporter.SetTranslatedReasoningEffort(translated, to.String())
@@ -267,7 +295,11 @@ func (e *OpenAICompatExecutor) executeWithCredentials(ctx context.Context, auth 
 	if helps.ApplyPatchTranslationError(param) != nil || len(out) == 0 {
 		return cliproxyexecutor.Response{}, statusErr{code: http.StatusBadGateway, msg: helps.ApplyPatchUpstreamErrorMessage}
 	}
-	reporter.Publish(ctx, helps.ParseOpenAIUsage(body))
+	if to == sdktranslator.FormatClaude {
+		reporter.Publish(ctx, helps.ParseClaudeUsage(body))
+	} else {
+		reporter.Publish(ctx, helps.ParseOpenAIUsage(body))
+	}
 	if responseFormat == sdktranslator.FormatOpenAIResponse {
 		out = helps.EnsureResponsesUsageDetails(out)
 	}
@@ -405,7 +437,7 @@ func (e *OpenAICompatExecutor) executeStreamWithCredentials(ctx context.Context,
 
 	from := opts.SourceFormat
 	responseFormat := cliproxyexecutor.ResponseFormatOrSource(opts)
-	to := sdktranslator.FromString("openai")
+	baseModel, to, url := e.inferenceTarget(baseModel, baseURL, "")
 	originalPayloadSource := req.Payload
 	if len(opts.OriginalRequest) > 0 {
 		originalPayloadSource = opts.OriginalRequest
@@ -430,7 +462,7 @@ func (e *OpenAICompatExecutor) executeStreamWithCredentials(ctx context.Context,
 	if helps.ShouldNormalizeOpenAIToolResultsForModel(compat, baseModel, requestedModel) {
 		helps.NormalizeOpenAIToolResultsTextOnlyDoc(doc)
 	}
-	if opts.Alt != "responses/compact" {
+	if to == sdktranslator.FormatOpenAI && opts.Alt != "responses/compact" {
 		useMCT := helps.ShouldUseMaxCompletionTokensForModel(compat, baseModel, requestedModel)
 		helps.NormalizeOpenAIMaxTokensDoc(doc, useMCT)
 		if err = e.applyPromptCacheKeyWithCompatDoc(ctx, auth, compat, from, baseModel, req, opts, doc); err != nil {
@@ -440,11 +472,10 @@ func (e *OpenAICompatExecutor) executeStreamWithCredentials(ctx context.Context,
 
 	// Request usage data in the final streaming chunk so that token statistics
 	// are captured even when the upstream is an OpenAI-compatible provider.
-	if !isAgentRouterProvider(e.Identifier()) {
+	if to == sdktranslator.FormatOpenAI && !isAgentRouterProvider(e.Identifier()) {
 		helps.SetBoolIfDifferentDoc(doc, "stream_options.include_usage", true)
 	}
 
-	url := strings.TrimSuffix(baseURL, "/") + "/chat/completions"
 	helps.ApplyPayloadConfigWithRequestDoc(e.cfg, baseModel, to.String(), from.String(), "", doc, originalTranslated, requestedModel, requestPath, opts.Headers)
 	translated = doc.Bytes()
 	reporter.SetTranslatedReasoningEffort(translated, to.String())
@@ -636,7 +667,14 @@ func (e *OpenAICompatExecutor) executeStreamWithCredentials(ctx context.Context,
 		for scanner.Scan() {
 			line := scanner.Bytes()
 			helps.AppendAPIResponseChunk(ctx, e.cfg, line)
-			streamUsage.ObserveOpenAIStream(line)
+			switch to {
+			case sdktranslator.FormatClaude:
+				streamUsage.ObserveClaudeStream(line)
+			case sdktranslator.FormatOpenAIResponse:
+				streamUsage.ObserveResponsesStream(line)
+			default:
+				streamUsage.ObserveOpenAIStream(line)
+			}
 			trimmedLine := bytes.TrimSpace(line)
 			if len(trimmedLine) == 0 {
 				if processFrame() {
@@ -1011,6 +1049,9 @@ func (e *OpenAICompatExecutor) Refresh(ctx context.Context, auth *cliproxyauth.A
 	if refreshed, handled, err := helps.RefreshAuthViaHome(ctx, e.cfg, auth); handled {
 		return refreshed, err
 	}
+	if e != nil && e.provider == opencodego.Provider && auth != nil && auth.Provider == opencodego.Provider {
+		return opencodego.Refresh(ctx, helps.NewProxyAwareHTTPClient(ctx, e.cfg, auth, 20*time.Second), auth)
+	}
 	if openAICompatAuthHasRefreshToken(auth) {
 		provider := ""
 		if e != nil {
@@ -1290,6 +1331,10 @@ func (e *OpenAICompatExecutor) applyPromptCacheKeyWithCompatDoc(ctx context.Cont
 func (e *OpenAICompatExecutor) resolveCredentials(auth *cliproxyauth.Auth) (baseURL, apiKey string) {
 	if auth == nil {
 		return "", ""
+	}
+	if e != nil && e.provider == opencodego.Provider && auth.Provider == opencodego.Provider {
+		token, _ := auth.Metadata["access_token"].(string)
+		return opencodego.BaseURL, token
 	}
 	if auth.Attributes != nil {
 		baseURL = strings.TrimSpace(auth.Attributes["base_url"])

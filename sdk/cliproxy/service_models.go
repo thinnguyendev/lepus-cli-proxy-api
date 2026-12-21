@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/opencodego"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/constant"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/modelconfig"
@@ -190,6 +191,15 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 			if authKind == "apikey" {
 				excluded = entry.ExcludedModels
 			}
+		}
+	case opencodego.Provider:
+		for _, m := range opencodego.Models {
+			info := &ModelInfo{Object: "model", OwnedBy: provider, Type: provider, DisplayName: m.Name + " (OpenCode Go)", ContextLength: m.Context, MaxCompletionTokens: m.Output, SupportedInputModalities: []string{"TEXT"}}
+			if m.Vision {
+				info.SupportedInputModalities = append(info.SupportedInputModalities, "IMAGE")
+			}
+			applyModelNamespace(info, provider, m.ID, m.ID)
+			models = append(models, info)
 		}
 	case "copilot", "devin":
 		if provider == "copilot" {

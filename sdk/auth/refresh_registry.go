@@ -7,6 +7,7 @@ import (
 )
 
 func init() {
+	cliproxyauth.RegisterRefreshLeadProvider("opencode-go", func() *time.Duration { d := 5 * time.Minute; return &d })
 	registerRefreshLead("codex", func() Authenticator { return NewCodexAuthenticator() })
 	registerRefreshLead("claude", func() Authenticator { return NewClaudeAuthenticator() })
 	registerRefreshLead("antigravity", func() Authenticator { return NewAntigravityAuthenticator() })
