@@ -114,6 +114,9 @@ class ApiClient {
     this.instance.interceptors.request.use(
       async (config) => {
         config.baseURL = this.cookieAuth ? computeApiUrl(window.location.origin) : this.apiBase;
+        if (config.url?.startsWith('/v8/management/')) {
+          config.baseURL = config.baseURL.replace(/\/v0\/management$/, '');
+        }
         if (this.cookieAuth) {
           config.withCredentials = true;
           config.headers.delete('Authorization');

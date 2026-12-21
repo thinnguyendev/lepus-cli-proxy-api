@@ -26,6 +26,7 @@ import iconKimiDark from '@/assets/icons/kimi-dark.svg';
 import iconVertex from '@/assets/icons/vertex.svg';
 import iconGrok from '@/assets/icons/grok.svg';
 import iconGrokDark from '@/assets/icons/grok-dark.svg';
+import iconOpenCode from '@/assets/icons/opencode.svg';
 import iconDevin from '@/assets/icons/devin.svg';
 import iconDevinDark from '@/assets/icons/devin-dark.svg';
 
@@ -121,6 +122,12 @@ const PROVIDERS: BuiltInOAuthProviderCard[] = [
   },
   {
     kind: 'builtin',
+    id: 'opencode-go',
+    titleKey: 'auth_login.opencode_go_oauth_title',
+    icon: iconOpenCode,
+  },
+  {
+    kind: 'builtin',
     id: 'kimi',
     titleKey: 'auth_login.kimi_oauth_title',
     icon: { light: iconKimiDark, dark: iconKimiLight },
@@ -134,6 +141,7 @@ const PROVIDERS: BuiltInOAuthProviderCard[] = [
 ];
 
 const BUILTIN_PROVIDER_IDS = new Set<string>(PROVIDERS.map((provider) => provider.id));
+const canCancel = (id: string) => id === 'devin' || id === 'opencode-go';
 const CALLBACK_SUPPORTED = new Set<string>(['codex', 'anthropic', 'antigravity', 'xai', 'devin']);
 const XAI_CALLBACK_URL = 'http://127.0.0.1:56121/callback';
 const SUCCESS_RESET_DELAY_MS = 5000;
@@ -399,7 +407,7 @@ export function OAuthPage() {
           completeProviderAuth(provider);
           showNotification(getProviderTextByID(provider, 'oauth_status_success'), 'success');
         } else if (res.status === 'error') {
-          if (provider === 'devin') {
+          if (canCancel(provider)) {
             // Expired, denied and cancelled states cannot accept another callback.
             attempt.invalidate();
             updateProviderState(provider, {
@@ -432,7 +440,7 @@ export function OAuthPage() {
 
   const cancelAuth = async (provider: string) => {
     const state = states[provider]?.state;
-    if (provider !== 'devin' || !state || states[provider]?.cancelling) return;
+    if (!canCancel(provider) || !state || states[provider]?.cancelling) return;
     // Replace the attempt before DELETE so late polls/callback submissions cannot
     // overwrite the cancellation result or a subsequent login.
     const attempt = attempts.current.begin(provider);
@@ -449,7 +457,7 @@ export function OAuthPage() {
       if (!attempt.isCurrent()) return;
       if (result.cancelled) {
         resetProviderAttempt(provider);
-        showNotification(t('auth_login.devin_oauth_cancelled'), 'success');
+        showNotification(getProviderTextByID(provider, 'oauth_cancelled'), 'success');
         return;
       }
       // A completed or expired session returns cancelled=false. Read its real
@@ -458,7 +466,7 @@ export function OAuthPage() {
       if (!attempt.isCurrent()) return;
       const message = getErrorMessage(err);
       updateProviderState(provider, { cancelError: message });
-      showNotification(`${t('auth_login.devin_oauth_cancel_error')} ${message}`, 'error');
+      showNotification(`${getProviderTextByID(provider, 'oauth_cancel_error')} ${message}`, 'error');
     }
     updateProviderState(provider, {
       cancelling: false,
@@ -470,8 +478,8 @@ export function OAuthPage() {
 
   const startAuth = async (provider: string) => {
     // A network error can stop polling while the server is still waiting. Require
-    // explicit cancellation before replacing that Devin session.
-    if (provider === 'devin' && states[provider]?.state) return;
+    // explicit cancellation before replacing that session.
+    if (canCancel(provider) && states[provider]?.state) return;
     const attempt = attempts.current.begin(provider);
     updateProviderState(provider, {
       url: undefined,
@@ -688,7 +696,7 @@ export function OAuthPage() {
           <Button
             onClick={() => startAuth(provider.id)}
             loading={state.polling}
-            disabled={provider.id === 'devin' && Boolean(state.state)}
+            disabled={canCancel(provider.id) && Boolean(state.state)}
           >
             {loginButtonLabel}
           </Button>
@@ -722,25 +730,25 @@ export function OAuthPage() {
                 >
                   {getProviderText(provider, 'open_link')}
                 </Button>
-                {provider.id === 'devin' && state.state && (
+                {canCancel(provider.id) && state.state && (
                   <Button
                     variant="secondary"
                     size="sm"
                     onClick={() => cancelAuth(provider.id)}
                     loading={state.cancelling}
                   >
-                    {t('auth_login.devin_oauth_cancel')}
+                    {getProviderText(provider, 'oauth_cancel')}
                   </Button>
                 )}
               </div>
-              {provider.id === 'devin' && state.state && state.status === 'error' && (
+              {canCancel(provider.id) && state.state && state.status === 'error' && (
                 <div className={styles.cardHintSecondary}>
-                  {t('auth_login.devin_oauth_retry_hint')}
+                  {getProviderText(provider, 'oauth_retry_hint')}
                 </div>
               )}
               {state.cancelError && (
                 <div className="status-badge error">
-                  {t('auth_login.devin_oauth_cancel_error')} {state.cancelError}
+                  {getProviderText(provider, 'oauth_cancel_error')} {state.cancelError}
                 </div>
               )}
             </div>

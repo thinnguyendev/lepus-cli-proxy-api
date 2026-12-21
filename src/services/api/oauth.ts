@@ -9,7 +9,16 @@ import {
 } from '@/utils/providerKeys';
 
 export type BuiltInOAuthProvider =
-  'codex' | 'anthropic' | 'antigravity' | 'kimi' | 'kimi-ai' | 'zai' | 'xai' | 'devin' | 'meta';
+  | 'codex'
+  | 'anthropic'
+  | 'antigravity'
+  | 'kimi'
+  | 'kimi-ai'
+  | 'zai'
+  | 'xai'
+  | 'devin'
+  | 'meta'
+  | 'opencode-go';
 
 export interface OAuthStartResponse {
   url: string;
@@ -41,6 +50,12 @@ const normalizeProviderForManagementPath = (provider: string): string => {
 export const oauthApi = {
   startAuth: (provider: string, signal?: AbortSignal) => {
     const providerKey = normalizeProviderForManagementPath(provider);
+    if (providerKey === 'opencode-go') {
+      return apiClient.get<OAuthStartResponse>('/v8/management/oauth/auth-url', {
+        params: { provider: providerKey },
+        signal,
+      });
+    }
     const params: Record<string, string | boolean> = {};
     if (WEBUI_SUPPORTED.has(providerKey)) {
       params.is_webui = true;

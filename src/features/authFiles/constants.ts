@@ -55,6 +55,7 @@ export const OAUTH_PROVIDER_PRESETS = [
   'codex',
   'devin',
   'kimi',
+  'opencode-go',
   'opencode-free',
 ];
 
@@ -94,6 +95,7 @@ export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
   kimi: { light: iconKimiDark, dark: iconKimiLight },
   qwen: iconQwen,
   vertex: iconVertex,
+  'opencode-go': iconOpenCode,
   'opencode-free': iconOpenCode,
 };
 
